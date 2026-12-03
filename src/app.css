@@ -135,6 +135,9 @@ button:focus-visible,
   flex: 1;
   overflow: auto;
   margin-top: 0.625rem;
+  /* 让右侧关闭键使用页面留白，木头列表的内容宽度仍和表单对齐。 */
+  margin-right: -1rem;
+  padding-right: 1rem;
   scrollbar-width: thin;
   scrollbar-color: #755648 transparent;
 }
@@ -159,10 +162,12 @@ button:focus-visible,
 }
 
 .wood-list {
-  /* 保持素材的整数倍放大，默认窗口可容纳三条 224×88 的木头。 */
+  /* 默认窗口按三条 14rem × 5.5rem 的木头卡片排列。 */
   --frame-w: 7rem;
   --frame-h: 2.75rem;
   --pixel-scale: 2;
+  /* 卡片宽 14rem，横向多出的 10% 在两侧各留 0.7rem 绘制空间。 */
+  --wood-sprite-overhang: 0.7rem;
   --gee-font: "Microsoft YaHei UI", "Segoe UI", sans-serif;
   gap: 0.25rem;
   margin: 0;
@@ -174,8 +179,16 @@ button:focus-visible,
   display: block;
   padding: 0;
   border: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--wood-sprite-overhang);
   background: transparent;
   text-align: left;
+}
+
+.wood-card .wood-sprite {
+  /* 整条雪碧图按新帧宽计算，百分比位移每步仍恰好经过一帧。 */
+  left: calc(-1 * var(--wood-sprite-overhang));
+  width: calc((var(--frame-w) * var(--pixel-scale) + 2 * var(--wood-sprite-overhang)) * var(--sprite-frames));
 }
 
 .wood-card:disabled {
@@ -198,15 +211,15 @@ button:focus-visible,
 }
 
 .wood-item .wood-overlay {
-  /* 为右侧的关闭键留出空间，长标题仍按单行省略。 */
+  /* 保留标题原有的行宽，长标题仍按单行省略。 */
   right: 3rem;
 }
 
 .wood-dismiss {
-  /* 固定像素网格，避免根字号的小数倍缩放软化叉号和描边。 */
+  /* 从雪碧图右边缘开始定位，按钮尺寸保留原有像素网格。 */
   position: absolute;
   top: 40px;
-  right: 14px;
+  left: calc(100% + var(--wood-sprite-overhang));
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -245,8 +258,20 @@ button:focus-visible,
   font-size: 0.625rem;
 }
 
+.wood-title-row {
+  /* 为最宽的 DONE 标签保留位置，隐藏标签或切换文案时标题不移动。 */
+  display: grid;
+  grid-template-columns: calc(1.5rem + 14px) minmax(0, 1fr);
+  min-height: calc(0.5rem + 8px);
+}
+
 .arcade-badge {
+  justify-self: start;
   font-size: 0.5rem;
+}
+
+.arcade-badge:empty {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
