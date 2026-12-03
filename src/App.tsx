@@ -150,26 +150,28 @@ export default function App() {
       {error && <p className="message error" role="alert">{error}</p>}
 
       <section className="todo-list" aria-label="待办列表" aria-busy={isLoading}>
-        {isLoading && <p className="message" role="status">正在读取待办…</p>}
-        {!isLoading && todos === null && (
-          <button className="retry-button" type="button" onClick={loadTodos}>重新读取</button>
-        )}
-        {visibleTodos?.length === 0 && <p className="message">今天的木堆是空的，添加一条待办吧。</p>}
-        {visibleTodos && visibleTodos.length > 0 && (
-          <ul className="wood-list">
-            {visibleTodos.map((todo) => (
-              <li className="wood-item" key={todo.id}>
-                <WoodTodo
-                  todo={todo}
-                  now={now}
-                  isSaving={isSaving}
-                  onComplete={(id) => saveChange({ kind: "complete", id })}
-                  onDismiss={(id) => saveChange({ kind: "dismiss", id })}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="todo-list-content">
+          {isLoading && <p className="message" role="status">正在读取待办…</p>}
+          {!isLoading && todos === null && (
+            <button className="retry-button" type="button" onClick={loadTodos}>重新读取</button>
+          )}
+          {visibleTodos?.length === 0 && <p className="message">今天的木堆是空的，添加一条待办吧。</p>}
+          {visibleTodos && visibleTodos.length > 0 && (
+            <ul className="wood-list">
+              {visibleTodos.map((todo) => (
+                <li className="wood-item" key={todo.id}>
+                  <WoodTodo
+                    todo={todo}
+                    now={now}
+                    isSaving={isSaving}
+                    onComplete={(id) => saveChange({ kind: "complete", id })}
+                    onDismiss={(id) => saveChange({ kind: "dismiss", id })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </main>
   );
