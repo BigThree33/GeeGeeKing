@@ -15,7 +15,7 @@ import done from "../GeeGeeKing-wood-v4/sprites/done.png";
 
 const sprites: Record<WoodState, string> = { calm, urgent, critical, overdue, watering, done };
 
-// 木头左边缘使用短标签，悬浮提示和无障碍名称沿用完整状态。
+// 木身左侧空白处使用短标签，悬浮提示和无障碍名称沿用完整状态。
 const badgeLabels: Record<WoodState, string> = {
   calm: "",
   urgent: "G",
@@ -59,13 +59,15 @@ export function WoodTodo({ todo, now, isSaving, onComplete, onDismiss }: WoodTod
           if (await onComplete(todo.id)) setIsWatering(true);
         }}
       >
-        <img
-          src={sprites[state]}
-          className="wood-sprite"
-          alt=""
-          draggable={false}
-          onAnimationEnd={() => setIsWatering(false)}
-        />
+        <span className="wood-sprite-viewport" aria-hidden="true">
+          <img
+            src={sprites[state]}
+            className="wood-sprite"
+            alt=""
+            draggable={false}
+            onAnimationEnd={() => setIsWatering(false)}
+          />
+        </span>
         <span className="arcade-badge" aria-hidden="true">{badgeLabels[state]}</span>
         <span className="wood-overlay">
           <span className="wood-title-row">

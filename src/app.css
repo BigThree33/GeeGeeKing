@@ -136,16 +136,17 @@ button:focus-visible,
   flex: 1;
   overflow: hidden auto;
   margin-top: 0.625rem;
-  /* 滚动条使用窗口右侧留白，与木头和关闭键的布局错开。 */
-  margin-right: -1rem;
+  /* 左侧留白容纳状态标签，右侧留白容纳滚动条。 */
+  margin-inline: -1rem;
   scrollbar-width: thin;
   scrollbar-color: #755648 transparent;
 }
 
 .todo-list-content {
-  /* 始终与表单使用相同的内容宽度，滚动条出现时木头的位置保持不变。 */
+  /* 列表与表单左对齐，滚动条出现时木头的位置保持不变。 */
   display: flow-root;
   inline-size: 100cqi;
+  margin-inline-start: 1rem;
 }
 
 .message {
@@ -183,8 +184,17 @@ button:focus-visible,
   display: block;
   padding: 0;
   border: 0;
+  overflow: visible;
   background: transparent;
   text-align: left;
+}
+
+.wood-sprite-viewport {
+  /* 每次只显示当前帧，状态标签可以绘制在木身外侧。 */
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .wood-card:disabled {
@@ -250,18 +260,29 @@ button:focus-visible,
 }
 
 .arcade-deadline {
+  /* 标题居中后，截止时间仍从木身原有的左侧位置开始。 */
+  padding-inline-start: calc(10px * var(--pixel-scale));
   font-size: 0.625rem;
 }
 
+.wood-card .wood-overlay {
+  /* 文案层从木身两侧等距定位。 */
+  inset-inline: calc(8px * var(--pixel-scale));
+}
+
 .wood-title-row {
+  /* 桌面木头的标题区域为 160px，两侧等距留白。 */
+  margin-inline: calc(8px * var(--pixel-scale));
+  justify-content: center;
   min-height: calc(0.5rem + 8px);
 }
 
 .wood-card .arcade-badge {
-  /* 标签贴在木头左侧的年轮区域，留出整行宽度给标题。 */
-  left: 0.1875rem;
+  /* 标签固定在木头外侧，并给描边和阴影留出间距。 */
+  right: calc(100% + 0.3125rem);
   padding-inline: 0.125rem;
   font-size: 0.5rem;
+  white-space: nowrap;
   pointer-events: none;
 }
 
