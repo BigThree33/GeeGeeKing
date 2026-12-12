@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { QuickAddBar } from "./QuickAddBar";
 import { type TodoItem, isSameLocalDay } from "./utils/urgency";
 import { preloadWoodSprites, WoodTodo } from "./WoodTodo";
 
@@ -8,6 +10,8 @@ type TodoChange =
   | { kind: "add"; id: string; title: string; deadline: number }
   | { kind: "complete"; id: string }
   | { kind: "dismiss"; id: string };
+
+const QUICK_ADD_EVENT = "geegeeking://quick-add";
 
 export default function App() {
   // 加载完成前保持空值，防止读取失败被误认为没有待办。
@@ -18,18 +22,37 @@ export default function App() {
   const [isSaving, setIsSaving] = useState(false);
   const [wateringIds, setWateringIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
-  const [title, setTitle] = useState("");
-  const [deadlineInput, setDeadlineInput] = useState("");
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddFocusToken, setQuickAddFocusToken] = useState(0);
+  const [globalShortcut, setGlobalShortcut] = useState<string | null>(null);
   const [isPinned, setIsPinned] = useState(true);
   const [isChangingPin, setIsChangingPin] = useState(false);
   // 用一个时钟刷新紧迫度和日期，恢复窗口焦点时立即更新。
   const [now, setNow] = useState(Date.now);
 
+  const openQuickAdd = useCallback(() => {
+    setError("");
+    setIsQuickAddOpen(true);
+    setQuickAddFocusToken((token) => token + 1);
+  }, []);
+
   async function loadTodos() {
     setIsLoading(true);
     setError("");
     try {
-      setTodos(await invoke<TodoItem[]>("list_todos"));
+      const loaded = await invoke<TodoItem[]>("list_todos");
+      setTodos(loaded);
+      const current = Date.now();
+      const hasVisible = loaded.some(
+        (todo) =>
+          !todo.dismissed &&
+          (!todo.completed ||
+            (todo.completedAt !== undefined && isSameLocalDay(todo.completedAt, current))),
+      );
+      if (!hasVisible) {
+        setIsQuickAddOpen(true);
+        setQuickAddFocusToken((token) => token + 1);
+      }
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -40,19 +63,65 @@ export default function App() {
   useEffect(() => {
     preloadWoodSprites();
     void loadTodos();
+
     void getCurrentWindow()
       .isAlwaysOnTop()
       .then((pinned) => setIsPinned(pinned))
       .catch(() => {});
 
+    void invoke<string | null>("get_quick_add_shortcut")
+      .then((shortcut) => setGlobalShortcut(shortcut))
+      .catch(() => {});
+
     const refreshNow = () => setNow(Date.now());
     const timer = window.setInterval(refreshNow, 1_000);
     window.addEventListener("focus", refreshNow);
+
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        openQuickAdd();
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      const isEditingField =
+        target !== null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (!isEditingField && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (event.key === "/" || event.key.toLowerCase() === "n") {
+          event.preventDefault();
+          openQuickAdd();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleGlobalKeyDown);
+
+    let unlistenQuickAdd: (() => void) | undefined;
+    let isDisposed = false;
+    void listen(QUICK_ADD_EVENT, () => {
+      setNow(Date.now());
+      openQuickAdd();
+    })
+      .then((unlisten) => {
+        if (isDisposed) {
+          unlisten();
+        } else {
+          unlistenQuickAdd = unlisten;
+        }
+      })
+      .catch(() => {});
+
     return () => {
+      isDisposed = true;
       window.clearInterval(timer);
       window.removeEventListener("focus", refreshNow);
+      window.removeEventListener("keydown", handleGlobalKeyDown);
+      unlistenQuickAdd?.();
     };
-  }, []);
+  }, [openQuickAdd]);
 
   async function saveChange(change: TodoChange) {
     if (savingRef.current) return false;
@@ -91,33 +160,13 @@ export default function App() {
     });
   }, []);
 
-  async function addTodo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const cleanTitle = title.trim();
-    if (!cleanTitle) {
-      setError("请输入事项名称");
-      return;
-    }
-
-    const deadline = new Date(deadlineInput).getTime();
-    if (!Number.isFinite(deadline) || deadline <= Date.now()) {
-      setError("请选择晚于当前时间的截止时间");
-      return;
-    }
-
-    if (await saveChange({ kind: "add", id: crypto.randomUUID(), title: cleanTitle, deadline })) {
-      setTitle("");
-      setDeadlineInput("");
-    }
-  }
-
   async function togglePin() {
     if (isChangingPin) return;
     const nextPinned = !isPinned;
     setIsChangingPin(true);
     try {
-      await getCurrentWindow().setAlwaysOnTop(nextPinned);
-      setIsPinned(nextPinned);
+      const applied = await invoke<boolean>("set_window_pin", { pinned: nextPinned });
+      setIsPinned(applied);
     } catch {
       setError("窗口置顶切换失败");
     } finally {
@@ -132,54 +181,60 @@ export default function App() {
       if (!todo.completed) return true;
       return todo.completedAt !== undefined && isSameLocalDay(todo.completedAt, now);
     })
-    // 统一按截止时间排序，浇水和完成时保留木头的位置。
     .sort((a, b) => a.deadline - b.deadline);
+
+  const quickAddButtonTitle = globalShortcut
+    ? `快速新增待办（全局 ${globalShortcut} / 窗口内 Ctrl+N）`
+    : "快速新增待办（Ctrl+N）";
 
   return (
     <main className="app">
       <header className="app-header">
         <h1>待办木堆</h1>
-        <button
-          className="pin-button"
-          type="button"
-          aria-pressed={isPinned}
-          disabled={isChangingPin}
-          onClick={togglePin}
-        >
-          置顶
-        </button>
+        <div className="header-actions">
+          <button
+            className="header-button primary"
+            type="button"
+            aria-expanded={isQuickAddOpen}
+            title={quickAddButtonTitle}
+            onClick={() => {
+              if (isQuickAddOpen) {
+                setIsQuickAddOpen(false);
+                setError("");
+              } else {
+                openQuickAdd();
+              }
+            }}
+          >
+            {isQuickAddOpen ? "收起" : "+ 添柴"}
+          </button>
+          <button
+            className="pin-button"
+            type="button"
+            aria-pressed={isPinned}
+            disabled={isChangingPin}
+            onClick={togglePin}
+          >
+            置顶
+          </button>
+        </div>
       </header>
 
-      <form className="todo-form" onSubmit={addTodo}>
-        <fieldset disabled={todos === null || isSaving}>
-          <label htmlFor="todo-title">事项名称</label>
-          <input
-            id="todo-title"
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              if (error) setError("");
-            }}
-            placeholder="接下来要做什么？"
-            required
-            autoComplete="off"
-          />
-          <label htmlFor="todo-deadline">截止时间</label>
-          <div className="deadline-field">
-            <input
-              id="todo-deadline"
-              type="datetime-local"
-              value={deadlineInput}
-              onChange={(event) => {
-                setDeadlineInput(event.target.value);
-                if (error) setError("");
-              }}
-              required
-            />
-            <button className="add-button" type="submit">新增</button>
-          </div>
-        </fieldset>
-      </form>
+      <QuickAddBar
+        isOpen={isQuickAddOpen}
+        focusToken={quickAddFocusToken}
+        now={now}
+        disabled={todos === null || isSaving}
+        globalShortcut={globalShortcut}
+        onSubmitTodo={(cleanTitle, deadline) =>
+          saveChange({ kind: "add", id: crypto.randomUUID(), title: cleanTitle, deadline })
+        }
+        onError={setError}
+        onClearError={() => {
+          if (error) setError("");
+        }}
+        onClose={() => setIsQuickAddOpen(false)}
+      />
 
       {error && <p className="message error" role="alert">{error}</p>}
 
@@ -189,7 +244,11 @@ export default function App() {
           {!isLoading && todos === null && (
             <button className="retry-button" type="button" onClick={loadTodos}>重新读取</button>
           )}
-          {visibleTodos?.length === 0 && <p className="message">今天的木堆是空的，添加一条待办吧。</p>}
+          {visibleTodos?.length === 0 && (
+            <p className="message">
+              今天的木堆是空的，按 {globalShortcut ?? "Ctrl+N"} 添一根木头吧。
+            </p>
+          )}
           {visibleTodos && visibleTodos.length > 0 && (
             <ul className="wood-list">
               {visibleTodos.map((todo) => (
