@@ -13,10 +13,10 @@
       {
         "label": "main",
         "title": "GeeGeeKing",
-        "width": 320,
-        "height": 500,
-        "minWidth": 300,
-        "minHeight": 500,
+        "width": 356,
+        "height": 540,
+        "minWidth": 336,
+        "minHeight": 460,
         "alwaysOnTop": true,
         "backgroundColor": "#21191b"
       }
@@ -29,7 +29,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["icons/icon.ico"],
+    "icon": ["icons/icon-v2.ico"],
     "windows": {
       "nsis": {
         "languages": ["SimpChinese", "English"]

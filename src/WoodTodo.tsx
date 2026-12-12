@@ -1,21 +1,25 @@
-import { useState } from "react";
+import { useEffect } from "react";
 import {
   type TodoItem,
   type WoodState,
   STATE_LABELS,
   formatDeadline,
+  formatRemaining,
   getTodoState,
-} from "../GeeGeeKing-wood-v4/src/utils/urgency";
-import calm from "../GeeGeeKing-wood-v4/sprites/calm.png";
-import urgent from "../GeeGeeKing-wood-v4/sprites/urgent.png";
-import critical from "../GeeGeeKing-wood-v4/sprites/critical.png";
-import overdue from "../GeeGeeKing-wood-v4/sprites/overdue.png";
-import watering from "../GeeGeeKing-wood-v4/sprites/watering.png";
-import done from "../GeeGeeKing-wood-v4/sprites/done.png";
+} from "./utils/urgency";
+import calm from "./assets/sprites/wood-v4/calm.png";
+import urgent from "./assets/sprites/wood-v4/urgent.png";
+import critical from "./assets/sprites/wood-v4/critical.png";
+import overdue from "./assets/sprites/wood-v4/overdue.png";
+import watering from "./assets/sprites/wood-v4/watering.png";
+import done from "./assets/sprites/wood-v4/done.png";
 
 const sprites: Record<WoodState, string> = { calm, urgent, critical, overdue, watering, done };
 
-// 木身左侧空白处使用短标签，悬浮提示和无障碍名称沿用完整状态。
+// 持有预加载图片引用，避免未解码前被回收导致首次切换闪白。
+const preloadedSprites: HTMLImageElement[] = [];
+
+// 木身左侧留白处使用短标签，悬浮提示和无障碍名称沿用完整状态。
 const badgeLabels: Record<WoodState, string> = {
   calm: "",
   urgent: "G",
@@ -25,9 +29,17 @@ const badgeLabels: Record<WoodState, string> = {
   done: "DONE",
 };
 
+const WATERING_FALLBACK_MS = 1_350;
+
 export function preloadWoodSprites() {
+  if (preloadedSprites.length > 0) return;
   for (const src of Object.values(sprites)) {
-    new Image().src = src;
+    const img = new Image();
+    img.src = src;
+    preloadedSprites.push(img);
+    if (typeof img.decode === "function") {
+      void img.decode().catch(() => {});
+    }
   }
 }
 
@@ -35,16 +47,32 @@ interface WoodTodoProps {
   todo: TodoItem;
   now: number;
   isSaving: boolean;
+  isWatering: boolean;
   onComplete: (id: string) => Promise<boolean>;
+  onWateringEnd: (id: string) => void;
   onDismiss: (id: string) => Promise<boolean>;
 }
 
-export function WoodTodo({ todo, now, isSaving, onComplete, onDismiss }: WoodTodoProps) {
-  // 保存成功后播放一次浇水过渡，动画结束才切换到长芽雪碧图。
-  const [isWatering, setIsWatering] = useState(false);
-  const state = isWatering ? "watering" : getTodoState(todo, now);
-  const deadline = formatDeadline(todo.deadline);
-  const label = `${todo.title}，截止 ${deadline}，${STATE_LABELS[state]}`;
+export function WoodTodo({
+  todo,
+  now,
+  isSaving,
+  isWatering,
+  onComplete,
+  onWateringEnd,
+  onDismiss,
+}: WoodTodoProps) {
+  const state: WoodState = isWatering ? "watering" : getTodoState(todo, now);
+  const deadline = formatDeadline(todo.deadline, now);
+  const remaining = todo.completed ? "" : `（${formatRemaining(todo.deadline, now)}）`;
+  const label = `${todo.title}，截止 ${deadline}${remaining}，${STATE_LABELS[state]}`;
+
+  useEffect(() => {
+    if (!isWatering) return;
+    // 兜底定时器，避免窗口最小化或动画中断导致长期停留在浇水态。
+    const timer = window.setTimeout(() => onWateringEnd(todo.id), WATERING_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [isWatering, onWateringEnd, todo.id]);
 
   return (
     <>
@@ -55,9 +83,7 @@ export function WoodTodo({ todo, now, isSaving, onComplete, onDismiss }: WoodTod
         disabled={isSaving || isWatering || todo.completed}
         aria-label={todo.completed ? label : `${label}，点击完成`}
         title={todo.completed ? label : `${label} · 点击浇水完成`}
-        onClick={async () => {
-          if (await onComplete(todo.id)) setIsWatering(true);
-        }}
+        onClick={() => void onComplete(todo.id)}
       >
         <span className="wood-sprite-viewport" aria-hidden="true">
           <img
@@ -65,7 +91,11 @@ export function WoodTodo({ todo, now, isSaving, onComplete, onDismiss }: WoodTod
             className="wood-sprite"
             alt=""
             draggable={false}
-            onAnimationEnd={() => setIsWatering(false)}
+            onAnimationEnd={(event) => {
+              if (isWatering && event.animationName === "wood-oneshot-12") {
+                onWateringEnd(todo.id);
+              }
+            }}
           />
         </span>
         <span className="arcade-badge" aria-hidden="true">{badgeLabels[state]}</span>
@@ -73,7 +103,9 @@ export function WoodTodo({ todo, now, isSaving, onComplete, onDismiss }: WoodTod
           <span className="wood-title-row">
             <span className="arcade-title">{todo.title}</span>
           </span>
-          <time className="arcade-deadline" dateTime={new Date(todo.deadline).toISOString()}>{deadline}</time>
+          <time className="arcade-deadline" dateTime={new Date(todo.deadline).toISOString()}>
+            {deadline}
+          </time>
         </span>
       </button>
       <button
