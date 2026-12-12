@@ -18,7 +18,7 @@
 }
 
 .wood-item {
-  /* 关闭键与外侧状态标签均以当前木头容器为基准定位。 */
+  /* 操作按钮与外侧状态标签均以当前木头容器为基准定位。 */
   position: relative;
 }
 
@@ -156,12 +156,16 @@
 .arcade-deadline {
   /* 标题居中后，截止时间仍从木身原有左侧位置开始。 */
   padding-inline-start: calc(10px * var(--pixel-scale));
+  padding-inline-end: 6px;
   font-family: var(--gee-font);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
   color: #fff6c9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-shadow:
     -1px 0 0 #24110e,
     1px 0 0 #24110e,
@@ -197,15 +201,10 @@
     2px 4px 0 #132411;
 }
 
-/* 木头外侧左右边缘元素对齐在同一像素高度 */
-.wood-card .arcade-badge,
-.wood-dismiss {
-  position: absolute;
-  top: 40px;
-}
-
 /* 二次元像素倾斜状态印章，固定在木头左侧留白 */
 .wood-card .arcade-badge {
+  position: absolute;
+  top: 40px;
   right: calc(100% + 5px);
   flex-shrink: 0;
   font-family: var(--gee-font);
@@ -254,18 +253,35 @@
   color: #1f3d1d;
 }
 
-.wood-dismiss {
+/* 木头右侧垂直排列编辑与关闭两个像素按钮，避免误触 */
+.wood-side-actions {
+  position: absolute;
   left: calc(100% + 4px);
+  top: 29px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wood-action {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 2px solid #24110e;
   color: #ffe94d;
   background: #784129;
   box-shadow: inset 2px 2px 0 #a55a33, 2px 2px 0 #190907;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.wood-edit {
+  background: #5c3a2c;
+  box-shadow: inset 2px 2px 0 #8a5640, 2px 2px 0 #190907;
+  color: #ffefc2;
 }
 
 .wood-dismiss::before {
@@ -281,11 +297,11 @@
     -4px 4px, 4px 4px;
 }
 
-.wood-dismiss:enabled:hover {
+.wood-action:enabled:hover {
   background: #a55a33;
 }
 
-.wood-dismiss:enabled:active {
+.wood-action:enabled:active {
   transform: translateY(2px);
   box-shadow: inset 2px 2px 0 #432219;
 }

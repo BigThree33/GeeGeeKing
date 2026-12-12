@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  type TodoItem,
   URGENCY_THRESHOLDS,
+  formatCompactRemaining,
   formatDeadline,
   formatRemaining,
   getTodoState,
   isSameLocalDay,
+  sortVisibleTodos,
 } from "./urgency";
 
 describe("getTodoState", () => {
@@ -34,6 +37,18 @@ describe("getTodoState", () => {
   });
 });
 
+describe("sortVisibleTodos", () => {
+  it("keeps watering items in place and moves settled done items to the bottom", () => {
+    const items: TodoItem[] = [
+      { id: "done-early", title: "已完成", deadline: 100, completed: true },
+      { id: "watering-mid", title: "浇水中", deadline: 200, completed: true },
+      { id: "active-late", title: "未完成", deadline: 300, completed: false },
+    ];
+    const sorted = sortVisibleTodos(items, new Set(["watering-mid"]));
+    expect(sorted.map((item) => item.id)).toEqual(["watering-mid", "active-late", "done-early"]);
+  });
+});
+
 describe("isSameLocalDay", () => {
   it("matches timestamps on the same local calendar day", () => {
     const morning = new Date(2026, 11, 12, 0, 0, 1).getTime();
@@ -54,7 +69,7 @@ describe("formatDeadline", () => {
   });
 });
 
-describe("formatRemaining", () => {
+describe("formatRemaining and formatCompactRemaining", () => {
   const now = new Date(2026, 11, 12, 12, 0).getTime();
 
   it("formats future and overdue durations concisely", () => {
@@ -63,5 +78,9 @@ describe("formatRemaining", () => {
     expect(formatRemaining(now + 135 * 60_000, now)).toBe("剩 2小时15分");
     expect(formatRemaining(now + 26 * 60 * 60_000, now)).toBe("剩 1天2小时");
     expect(formatRemaining(now - 90 * 60_000, now)).toBe("已逾期 1小时30分");
+
+    expect(formatCompactRemaining(now + 30_000, now)).toBe("剩<1m");
+    expect(formatCompactRemaining(now + 135 * 60_000, now)).toBe("剩2h15m");
+    expect(formatCompactRemaining(now - 90 * 60_000, now)).toBe("逾1h30m");
   });
 });

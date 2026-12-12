@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashSet,
     fs::{self, File, OpenOptions},
     io::{self, Write},
     path::Path,
@@ -31,11 +32,28 @@ pub enum TodoChange {
         title: String,
         deadline: u64,
     },
+    Edit {
+        id: String,
+        title: String,
+        deadline: u64,
+    },
     Complete {
+        id: String,
+    },
+    Uncomplete {
         id: String,
     },
     Dismiss {
         id: String,
+    },
+    Restore {
+        id: String,
+    },
+    DismissMany {
+        ids: Vec<String>,
+    },
+    RestoreMany {
+        ids: Vec<String>,
     },
 }
 
@@ -151,6 +169,24 @@ pub fn update_todos_at(path: &Path, change: TodoChange) -> Result<Vec<Todo>, Str
                 dismissed: false,
             });
         }
+        TodoChange::Edit {
+            id,
+            title,
+            deadline,
+        } => {
+            let title = validate_title(&title)?;
+            let now = current_time_millis()?;
+            let todo = todos
+                .iter_mut()
+                .find(|todo| todo.id == id)
+                .ok_or("找不到这条待办")?;
+            // 仅修改标题时允许保留原有截止时间（例如修正逾期木头的错字）；修改截止时间时必须晚于当前时间。
+            if deadline != todo.deadline {
+                validate_future_deadline(deadline, now)?;
+                todo.deadline = deadline;
+            }
+            todo.title = title;
+        }
         TodoChange::Complete { id } => {
             let todo = todos
                 .iter_mut()
@@ -162,6 +198,18 @@ pub fn update_todos_at(path: &Path, change: TodoChange) -> Result<Vec<Todo>, Str
             todo.completed_at = Some(current_time_millis()?);
             todo.completed = true;
         }
+        TodoChange::Uncomplete { id } => {
+            let todo = todos
+                .iter_mut()
+                .find(|todo| todo.id == id)
+                .ok_or("找不到这条待办")?;
+            if !todo.completed && !todo.dismissed {
+                return Ok(todos);
+            }
+            todo.completed = false;
+            todo.completed_at = None;
+            todo.dismissed = false;
+        }
         TodoChange::Dismiss { id } => {
             let todo = todos
                 .iter_mut()
@@ -172,6 +220,42 @@ pub fn update_todos_at(path: &Path, change: TodoChange) -> Result<Vec<Todo>, Str
             }
             // 关闭仅影响木堆展示，保留待办及其原有完成状态。
             todo.dismissed = true;
+        }
+        TodoChange::Restore { id } => {
+            let todo = todos
+                .iter_mut()
+                .find(|todo| todo.id == id)
+                .ok_or("找不到这条待办")?;
+            if !todo.dismissed {
+                return Ok(todos);
+            }
+            todo.dismissed = false;
+        }
+        TodoChange::DismissMany { ids } => {
+            let target: HashSet<String> = ids.into_iter().collect();
+            let mut changed = false;
+            for todo in &mut todos {
+                if target.contains(&todo.id) && !todo.dismissed {
+                    todo.dismissed = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                return Ok(todos);
+            }
+        }
+        TodoChange::RestoreMany { ids } => {
+            let target: HashSet<String> = ids.into_iter().collect();
+            let mut changed = false;
+            for todo in &mut todos {
+                if target.contains(&todo.id) && todo.dismissed {
+                    todo.dismissed = false;
+                    changed = true;
+                }
+            }
+            if !changed {
+                return Ok(todos);
+            }
         }
     }
     save_todos(path, &todos)?;
@@ -333,6 +417,91 @@ mod tests {
     }
 
     #[test]
+    fn supports_edit_uncomplete_restore_and_batch_operations() {
+        let tmp = TempTodos::new();
+        let future = current_time_millis().unwrap() + 3_600_000;
+        let later = future + 7_200_000;
+
+        fs::write(
+            &tmp.path,
+            r#"[
+                {"id":"old1","title":"过期一","deadline":1000,"completed":false},
+                {"id":"old2","title":"过期二","deadline":2000,"completed":false}
+            ]"#,
+        )
+        .unwrap();
+
+        // 仅修改逾期项标题，保留原截止时间应当允许。
+        let edited_title = update_todos_at(
+            &tmp.path,
+            TodoChange::Edit {
+                id: "old1".into(),
+                title: "过期一（改名）".into(),
+                deadline: 1000,
+            },
+        )
+        .unwrap();
+        assert_eq!(edited_title[0].title, "过期一（改名）");
+        assert_eq!(edited_title[0].deadline, 1000);
+
+        // 将截止时间修改为新的过去时间应当报错。
+        assert!(update_todos_at(
+            &tmp.path,
+            TodoChange::Edit {
+                id: "old1".into(),
+                title: "过期一".into(),
+                deadline: 5000,
+            },
+        )
+        .is_err());
+
+        // 延期续柴为未来时间。
+        let snoozed = update_todos_at(
+            &tmp.path,
+            TodoChange::Edit {
+                id: "old1".into(),
+                title: "续柴成功".into(),
+                deadline: later,
+            },
+        )
+        .unwrap();
+        assert_eq!(snoozed[0].title, "续柴成功");
+        assert_eq!(snoozed[0].deadline, later);
+
+        // 完成 -> 撤销完成。
+        let completed = update_todos_at(&tmp.path, TodoChange::Complete { id: "old1".into() }).unwrap();
+        assert!(completed[0].completed);
+        let undone = update_todos_at(&tmp.path, TodoChange::Uncomplete { id: "old1".into() }).unwrap();
+        assert!(!undone[0].completed);
+        assert_eq!(undone[0].completed_at, None);
+
+        // 单个关闭 -> 单个恢复。
+        let dismissed = update_todos_at(&tmp.path, TodoChange::Dismiss { id: "old2".into() }).unwrap();
+        assert!(dismissed[1].dismissed);
+        let restored = update_todos_at(&tmp.path, TodoChange::Restore { id: "old2".into() }).unwrap();
+        assert!(!restored[1].dismissed);
+
+        // 批量关闭 -> 批量恢复。
+        let batch_dismissed = update_todos_at(
+            &tmp.path,
+            TodoChange::DismissMany {
+                ids: vec!["old1".into(), "old2".into()],
+            },
+        )
+        .unwrap();
+        assert!(batch_dismissed.iter().all(|todo| todo.dismissed));
+
+        let batch_restored = update_todos_at(
+            &tmp.path,
+            TodoChange::RestoreMany {
+                ids: vec!["old1".into(), "old2".into()],
+            },
+        )
+        .unwrap();
+        assert!(batch_restored.iter().all(|todo| !todo.dismissed));
+    }
+
+    #[test]
     fn list_todos_handles_missing_and_corrupted_files() {
         let tmp = TempTodos::new();
         assert!(list_todos_at(&tmp.path).unwrap().is_empty());
@@ -354,6 +523,20 @@ mod tests {
         assert!(update_todos_at(
             &tmp.path,
             TodoChange::Dismiss {
+                id: "missing".into(),
+            },
+        )
+        .is_err());
+        assert!(update_todos_at(
+            &tmp.path,
+            TodoChange::Restore {
+                id: "missing".into(),
+            },
+        )
+        .is_err());
+        assert!(update_todos_at(
+            &tmp.path,
+            TodoChange::Uncomplete {
                 id: "missing".into(),
             },
         )

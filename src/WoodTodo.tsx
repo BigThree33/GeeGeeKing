@@ -3,6 +3,7 @@ import {
   type TodoItem,
   type WoodState,
   STATE_LABELS,
+  formatCompactRemaining,
   formatDeadline,
   formatRemaining,
   getTodoState,
@@ -48,9 +49,10 @@ interface WoodTodoProps {
   now: number;
   isSaving: boolean;
   isWatering: boolean;
-  onComplete: (id: string) => Promise<boolean>;
+  onComplete: (todo: TodoItem) => Promise<boolean>;
   onWateringEnd: (id: string) => void;
-  onDismiss: (id: string) => Promise<boolean>;
+  onEdit: (todo: TodoItem) => void;
+  onDismiss: (todo: TodoItem) => Promise<boolean>;
 }
 
 export function WoodTodo({
@@ -60,12 +62,14 @@ export function WoodTodo({
   isWatering,
   onComplete,
   onWateringEnd,
+  onEdit,
   onDismiss,
 }: WoodTodoProps) {
   const state: WoodState = isWatering ? "watering" : getTodoState(todo, now);
   const deadline = formatDeadline(todo.deadline, now);
-  const remaining = todo.completed ? "" : `（${formatRemaining(todo.deadline, now)}）`;
-  const label = `${todo.title}，截止 ${deadline}${remaining}，${STATE_LABELS[state]}`;
+  const compactRemaining = todo.completed ? "" : formatCompactRemaining(todo.deadline, now);
+  const fullRemaining = todo.completed ? "" : `（${formatRemaining(todo.deadline, now)}）`;
+  const label = `${todo.title}，截止 ${deadline}${fullRemaining}，${STATE_LABELS[state]}`;
 
   useEffect(() => {
     if (!isWatering) return;
@@ -82,8 +86,14 @@ export function WoodTodo({
         type="button"
         disabled={isSaving || isWatering || todo.completed}
         aria-label={todo.completed ? label : `${label}，点击完成`}
-        title={todo.completed ? label : `${label} · 点击浇水完成`}
-        onClick={() => void onComplete(todo.id)}
+        title={todo.completed ? label : `${label} · 单击浇水完成 · 右键编辑/延期`}
+        onClick={() => void onComplete(todo)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          if (!isSaving && !isWatering) {
+            onEdit(todo);
+          }
+        }}
       >
         <span className="wood-sprite-viewport" aria-hidden="true">
           <img
@@ -104,18 +114,30 @@ export function WoodTodo({
             <span className="arcade-title">{todo.title}</span>
           </span>
           <time className="arcade-deadline" dateTime={new Date(todo.deadline).toISOString()}>
-            {deadline}
+            {compactRemaining ? `${deadline} · ${compactRemaining}` : deadline}
           </time>
         </span>
       </button>
-      <button
-        className="wood-dismiss"
-        type="button"
-        disabled={isSaving}
-        aria-label={`关闭待办：${todo.title}`}
-        title="关闭这根木头"
-        onClick={() => void onDismiss(todo.id)}
-      />
+      <div className="wood-side-actions">
+        <button
+          className="wood-action wood-edit"
+          type="button"
+          disabled={isSaving || isWatering}
+          aria-label={`编辑或延期待办：${todo.title}`}
+          title="编辑或延期续柴"
+          onClick={() => onEdit(todo)}
+        >
+          ✎
+        </button>
+        <button
+          className="wood-action wood-dismiss"
+          type="button"
+          disabled={isSaving}
+          aria-label={`关闭待办：${todo.title}`}
+          title="收起这根木头（可撤销）"
+          onClick={() => void onDismiss(todo)}
+        />
+      </div>
     </>
   );
 }
