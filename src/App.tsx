@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EditTodoBar } from "./EditTodoBar";
 import { HistoryPanel } from "./HistoryPanel";
 import { QuickAddBar } from "./QuickAddBar";
+import { computeNextTickDelay } from "./utils/scheduler";
 import {
   type TodoItem,
   getTodoState,
@@ -55,8 +56,9 @@ export default function App() {
   const [globalShortcut, setGlobalShortcut] = useState<string | null>(null);
   const [isPinned, setIsPinned] = useState(true);
   const [isChangingPin, setIsChangingPin] = useState(false);
-  // 用一个时钟刷新紧迫度和日期，恢复窗口焦点时立即更新。
+  // 用一个时钟刷新紧迫度和日期，按状态切换点精准唤醒，窗口隐藏时暂停空转。
   const [now, setNow] = useState(Date.now);
+  const [isDocumentHidden, setIsDocumentHidden] = useState(() => document.hidden);
 
   const showToast = useCallback((text: string, undo?: () => Promise<void>) => {
     setToast({ id: Date.now(), text, undo });
@@ -154,8 +156,14 @@ export default function App() {
       lastFocusAtRef.current = Date.now();
       refreshNow();
     };
-    const timer = window.setInterval(refreshNow, 1_000);
+    const handleVisibilityChange = () => {
+      setIsDocumentHidden(document.hidden);
+      if (!document.hidden) {
+        refreshNow();
+      }
+    };
     window.addEventListener("focus", handleWindowFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     let unlistenQuickAdd: (() => void) | undefined;
     let isDisposed = false;
@@ -174,11 +182,19 @@ export default function App() {
 
     return () => {
       isDisposed = true;
-      window.clearInterval(timer);
       window.removeEventListener("focus", handleWindowFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       unlistenQuickAdd?.();
     };
   }, [openQuickAdd]);
+
+  useEffect(() => {
+    if (isDocumentHidden) return;
+    const isFormOpen = (isQuickAddOpen || editingTodo !== null) && !isHistoryOpen;
+    const delay = computeNextTickDelay(todos, now, isFormOpen);
+    const timer = window.setTimeout(() => setNow(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [editingTodo, isDocumentHidden, isHistoryOpen, isQuickAddOpen, now, todos]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -268,6 +284,12 @@ export default function App() {
     },
     [editingTodo?.id, saveChange, showToast],
   );
+
+  const handleEditTodo = useCallback((target: TodoItem) => {
+    setIsQuickAddOpen(false);
+    setError("");
+    setEditingTodo(target);
+  }, []);
 
   async function handleClearOverdue(overdueIds: string[]) {
     if (overdueIds.length === 0) return;
@@ -452,7 +474,7 @@ export default function App() {
               </p>
             )}
             {visibleTodos && visibleTodos.length > 0 && (
-              <ul className="wood-list">
+              <ul className="wood-list" data-paused={isDocumentHidden ? "true" : undefined}>
                 {visibleTodos.map((todo) => (
                   <li className="wood-item" key={todo.id}>
                     <WoodTodo
@@ -462,11 +484,7 @@ export default function App() {
                       isWatering={wateringIds.has(todo.id)}
                       onComplete={handleCompleteTodo}
                       onWateringEnd={finishWatering}
-                      onEdit={(target) => {
-                        setIsQuickAddOpen(false);
-                        setError("");
-                        setEditingTodo(target);
-                      }}
+                      onEdit={handleEditTodo}
                       onDismiss={handleDismissTodo}
                     />
                   </li>

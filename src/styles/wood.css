@@ -306,6 +306,10 @@
   box-shadow: inset 2px 2px 0 #432219;
 }
 
+.wood-list[data-paused="true"] .wood-sprite {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wood-card {
     transition: none;

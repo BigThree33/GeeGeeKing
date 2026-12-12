@@ -8,11 +8,11 @@
 
 > 一个 2D 像素风的桌面待办小工具。每一条待办都是一根木头：截止时间越近，火烧得越旺；逾期化为灰烬，完成后浇水，让它重新长出新芽。
 
-当前版本是面向个人使用和小范围分享的 Windows 桌面应用。Windows x64 安装包可从 [GitHub Releases](https://github.com/BigThree33/GeeGeeKing/releases) 下载，产品需求与后续待确认项目见 [PRD.md](PRD.md)。
+当前版本是面向个人使用和小范围分享的 Windows 桌面应用。Windows x64 安装包可从 [GitHub Releases](https://github.com/BigThree33/GeeGeeKing/releases) 下载，产品需求见 [PRD.md](PRD.md)，焦急状态规则见 [URGENCY_RULES.md](URGENCY_RULES.md)。
 
 ## 动画风格
 
-默认风格是**燃烧的木头**：事项名称直接显示在木头上，动画也直接作用在木头上。
+默认风格是**燃烧的木头**：事项名称与剩余倒计时直接显示在木头上，动画也直接作用在木头上。
 
 | 状态 | 表现 |
 | --- | --- |
@@ -25,7 +25,7 @@
 
 ### 素材雪碧图
 
-下面直接展示当前 V4 木头素材的原始雪碧图。每张 PNG 包含 12 帧，静态展示的是完整帧序列。GitHub 不会直接运行 HTML；把素材包下载到本地后，双击 [preview.html](GeeGeeKing-wood-v4/preview.html) 用浏览器打开，即可查看动画，并点击木头体验「浇水 → 绿芽」。
+下面展示当前 V4 木头素材的原始雪碧图（每张 PNG 包含 12 帧）。把素材包下载到本地后，双击 [preview.html](GeeGeeKing-wood-v4/preview.html) 即可离线预览动画。
 
 | 状态 | 雪碧图 |
 | --- | --- |
@@ -36,18 +36,26 @@
 | 浇水 | ![浇水：灭火与蒸汽](GeeGeeKing-wood-v4/sprites/watering.png) |
 | 完成 | ![完成：绿芽与小花](GeeGeeKing-wood-v4/sprites/done.png) |
 
-## 功能范围
+## 功能亮点
 
-- 新增待办时填写事项名称与未来的截止时间。
-- 事项按截止时间由近到远排列。未完成事项跨日保留，已完成事项在本机日期到达下一天时从木堆收起。
-- 每根木头右侧的像素关闭键可将该条待办从木堆收起，关闭状态保存在本地。
-- 根据剩余时间切换紧迫度状态，不同状态播放不同的 2D 像素动画。
-- 窗口默认置顶，可用右上角按钮切换。
-- 数据只保存在当前电脑上，不登录、不联网、不做多设备同步。
+- **极速新增与全局呼出**：
+  - 全局快捷键 `Alt+Shift+G`（被占用时自动回退 `Ctrl+Alt+G`）可从任意窗口唤起 GeeGeeKing 并自动对焦输入框；窗口内支持 `Ctrl+N` / `/` / `N` 呼出，`Enter` 直接保存，`Esc` 收起。
+  - 支持单行自然语言时间解析（例如 `发周报 18:00`、`明天上午9点 开会`、`30分钟后 关火`、`12月15日 交总结`）与快捷时间胶囊（`+1小时`、`+3小时`、`今天18点/今晚23点`、`明天18点`、`自定义`），实时预览截止时间与紧迫度。
+- **防误触与可逆操作**：
+  - 窗口刚恢复焦点后有 `180ms` 防误触保护，单击激活窗口不会误把木头浇灭。
+  - 完成、收起或批量清理逾期灰烬后，底部弹出 5 秒撤销条并支持 `Ctrl+Z` 一键撤销。
+- **编辑、续柴延期与历史木堆**：
+  - 点击每根木头右侧 `✎` 或右键木头，即可修改标题或一键延期续柴；逾期多条灰烬支持一键无负担清理。
+  - 顶部「历史」抽屉可查看今日已完成、往日记录与已收起事项，支持一键「放回」或「重燃」。
+- **排序与按日收起**：
+  - 未完成事项按截止时间由近到远排列；完成待办播完浇水动画后自动沉底，次日零点后归入历史。
+- **轻量桌面体验**：
+  - 单实例防多开、自动记住窗口位置/大小与置顶状态、按状态阈值精准调度计时器并在窗口隐藏时暂停雪碧图动画。
+  - 数据仅保存在本地 `%APPDATA%\com.gegeeking.app\todos.json`（含写前滚动备份 `.bak` 与读写文件锁），无账号、不联网。
 
 ## 后续风格
 
-以下方向已经确定，但当前版本不实现：
+以下方向已经规划，暂未在当前版本实现：
 
 - **引线炸弹**：引线随剩余时间变短，急死了时末端火花狂闪；完成就是剪断引线。
 - **头上着火的小人**：不急时睡觉冒 Zzz，急时快步走，急死了时头顶着火狂奔；完成后擦汗喝水。
@@ -59,37 +67,43 @@
 
 | 用途 | 选择 | 说明 |
 | --- | --- | --- |
-| 桌面端框架 | Tauri 2 | 窗口置顶、无边框窗口等桌面能力 |
-| 前端框架 | React + TypeScript + Vite | 界面与动画都在前端实现 |
-| 数据存储 | 本地 JSON 文件 | 数据只保存在当前电脑上 |
+| 桌面端框架 | Tauri 2 | 窗口置顶、全局快捷键、单实例、窗口状态持久化 |
+| 前端框架 | React 19 + TypeScript + Vite | 界面、自然时间解析与像素雪碧图动画 |
+| 数据存储 | 本地 JSON 文件 | 异步文件读写锁 + 原子替换 + 滚动备份 |
 
-应用标识为 `com.gegeeking.app`，显示名称为 `GeeGeeKing`。最终产物是 Windows 安装包，不需要部署服务器。
+## 开发与测试
 
-## 开发
-
-在项目根目录运行。开发环境需要：
+开发环境需要：
 
 - Windows 10 / 11
-- Node.js 与 npm
-- Rust stable（`x86_64-pc-windows-msvc`）
-- Visual Studio C++ 生成工具
-- WebView2 运行时（Windows 11 已内置）
+- Node.js 20+ 与 npm
+- Rust stable >= 1.89（`x86_64-pc-windows-msvc`）
+- Visual Studio C++ 生成工具 & WebView2 运行时
 
 ```powershell
 npm ci
 npm run tauri dev
 ```
 
-生成当前用户安装包：
+运行前端构建、单测与 Rust 测试 / Clippy：
+
+```powershell
+npm run build
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+```
+
+生成 Windows 安装包：
 
 ```powershell
 npm run tauri build
 ```
 
-生成的 `*-setup.exe` 位于 `src-tauri/target/release/bundle/nsis/`。待办保存在 `%APPDATA%\com.gegeeking.app\todos.json`。
+生成的 `*-setup.exe` 位于 `src-tauri/target/release/bundle/nsis/`。待办保存在 `%APPDATA%\com.gegeeking.app\todos.json`，窗口位置与置顶状态保存在同目录 `window-state.json`。
 
 ## 项目文档
 
-- [PRD.md](PRD.md)：产品需求、已确定的功能、待确认的问题。
-- [GeeGeeKing-wood-v4/README.md](GeeGeeKing-wood-v4/README.md)：木头素材说明与接入示例。
-- [GeeGeeKing-wood-v4/preview.html](GeeGeeKing-wood-v4/preview.html)：可离线打开的木头动画预览。
+- [PRD.md](PRD.md)：产品需求与迭代记录。
+- [URGENCY_RULES.md](URGENCY_RULES.md)：焦急状态判定规则、刷新机制与可见范围说明。
+- [GeeGeeKing-wood-v4/README.md](GeeGeeKing-wood-v4/README.md)：木头素材说明与离线预览包。

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 import {
   type TodoItem,
   type WoodState,
@@ -55,7 +55,7 @@ interface WoodTodoProps {
   onDismiss: (todo: TodoItem) => Promise<boolean>;
 }
 
-export function WoodTodo({
+export const WoodTodo = memo(function WoodTodo({
   todo,
   now,
   isSaving,
@@ -140,4 +140,4 @@ export function WoodTodo({
       </div>
     </>
   );
-}
+});
