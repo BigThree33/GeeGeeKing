@@ -53,7 +53,6 @@ export default function App() {
   const [quickAddFocusToken, setQuickAddFocusToken] = useState(0);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [globalShortcut, setGlobalShortcut] = useState<string | null>(null);
   const [isPinned, setIsPinned] = useState(true);
   const [isChangingPin, setIsChangingPin] = useState(false);
   // 用一个时钟刷新紧迫度和日期，按状态切换点精准唤醒，窗口隐藏时暂停空转。
@@ -145,10 +144,6 @@ export default function App() {
     void getCurrentWindow()
       .isAlwaysOnTop()
       .then((pinned) => setIsPinned(pinned))
-      .catch(() => {});
-
-    void invoke<string | null>("get_quick_add_shortcut")
-      .then((shortcut) => setGlobalShortcut(shortcut))
       .catch(() => {});
 
     const refreshNow = () => setNow(Date.now());
@@ -341,10 +336,6 @@ export default function App() {
         (todo.completed && (todo.completedAt === undefined || !isSameLocalDay(todo.completedAt, now))),
     ).length ?? 0;
 
-  const quickAddButtonTitle = globalShortcut
-    ? `快速新增待办（全局 ${globalShortcut} / 窗口内 Ctrl+N）`
-    : "快速新增待办（Ctrl+N）";
-
   return (
     <main className="app">
       <header className="app-header">
@@ -354,7 +345,6 @@ export default function App() {
             className="header-button primary"
             type="button"
             aria-expanded={isQuickAddOpen}
-            title={quickAddButtonTitle}
             onClick={() => {
               if (isQuickAddOpen) {
                 setIsQuickAddOpen(false);
@@ -397,7 +387,6 @@ export default function App() {
         focusToken={quickAddFocusToken}
         now={now}
         disabled={todos === null || isSaving}
-        globalShortcut={globalShortcut}
         onSubmitTodo={(cleanTitle, deadline) =>
           saveChange({ kind: "add", id: crypto.randomUUID(), title: cleanTitle, deadline })
         }
@@ -469,9 +458,7 @@ export default function App() {
               <button className="retry-button" type="button" onClick={loadTodos}>重新读取</button>
             )}
             {visibleTodos?.length === 0 && (
-              <p className="message">
-                今天的木堆是空的，按 {globalShortcut ?? "Ctrl+N"} 添一根木头吧。
-              </p>
+              <p className="message">今天的木堆是空的，添一根木头吧。</p>
             )}
             {visibleTodos && visibleTodos.length > 0 && (
               <ul className="wood-list" data-paused={isDocumentHidden ? "true" : undefined}>
@@ -509,7 +496,7 @@ export default function App() {
                 if (undoAction) void undoAction();
               }}
             >
-              撤销 (Ctrl+Z)
+              撤销
             </button>
           )}
         </div>

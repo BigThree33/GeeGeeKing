@@ -1,10 +1,11 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { PixelDateTimePicker } from "./PixelDateTimePicker";
+import { nextQuarterHour } from "./utils/calendar";
 import {
   type QuickPresetId,
   getQuickPresets,
   parseQuickTodo,
   resolvePresetDeadline,
-  toDateTimeLocalValue,
 } from "./utils/timeParser";
 import { STATE_LABELS, formatDeadline, formatRemaining, getTodoState } from "./utils/urgency";
 
@@ -13,7 +14,6 @@ interface QuickAddBarProps {
   focusToken: number;
   now: number;
   disabled: boolean;
-  globalShortcut: string | null;
   onSubmitTodo: (title: string, deadline: number) => Promise<boolean>;
   onError: (message: string) => void;
   onClearError: () => void;
@@ -25,17 +25,17 @@ export function QuickAddBar({
   focusToken,
   now,
   disabled,
-  globalShortcut,
   onSubmitTodo,
   onError,
   onClearError,
   onClose,
 }: QuickAddBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const customInputRef = useRef<HTMLInputElement>(null);
   const [rawInput, setRawInput] = useState("");
-  const [presetId, setPresetId] = useState<QuickPresetId>("today");
-  const [customDeadline, setCustomDeadline] = useState("");
+  const [presetId, setPresetId] = useState<QuickPresetId>("3h");
+  const [customDeadline, setCustomDeadline] = useState<number>(() =>
+    nextQuarterHour(Date.now() + 2 * 60 * 60 * 1000),
+  );
   const [ignoreParsed, setIgnoreParsed] = useState(false);
 
   useEffect(() => {
@@ -54,18 +54,17 @@ export function QuickAddBar({
   const parsed = parseQuickTodo(rawInput, now);
   const useParsed = !ignoreParsed && parsed.deadline !== null;
 
-  let previewDeadline: number | null = null;
-  if (useParsed) {
+  let previewDeadline: number;
+  if (useParsed && parsed.deadline !== null) {
     previewDeadline = parsed.deadline;
   } else if (presetId === "custom") {
-    const customMs = customDeadline ? new Date(customDeadline).getTime() : NaN;
-    previewDeadline = Number.isFinite(customMs) ? customMs : null;
+    previewDeadline = customDeadline;
   } else {
     previewDeadline = resolvePresetDeadline(presetId, now);
   }
 
   const previewState =
-    previewDeadline !== null && previewDeadline > now
+    previewDeadline > now
       ? getTodoState({ completed: false, deadline: previewDeadline }, now)
       : null;
 
@@ -86,14 +85,13 @@ export function QuickAddBar({
     if (submitUsesParsed && freshParsed.deadline !== null) {
       deadline = freshParsed.deadline;
     } else if (presetId === "custom") {
-      deadline = new Date(customDeadline).getTime();
+      deadline = customDeadline;
     } else {
       deadline = resolvePresetDeadline(presetId, submitNow);
     }
 
     if (!Number.isFinite(deadline) || deadline <= submitNow) {
       onError("请选择晚于当前时间的截止时间");
-      if (presetId === "custom") customInputRef.current?.focus();
       return;
     }
 
@@ -101,7 +99,7 @@ export function QuickAddBar({
       setRawInput("");
       setIgnoreParsed(false);
       if (presetId === "custom") {
-        setCustomDeadline("");
+        setCustomDeadline(nextQuarterHour(Date.now() + 2 * 60 * 60 * 1000));
       }
       inputRef.current?.focus();
     }
@@ -123,21 +121,15 @@ export function QuickAddBar({
   function selectPreset(nextPreset: QuickPresetId) {
     setPresetId(nextPreset);
     onClearError();
+    if (useParsed) setIgnoreParsed(true);
     if (nextPreset === "custom") {
-      if (!customDeadline) {
-        setCustomDeadline(toDateTimeLocalValue(now + 2 * 60 * 60 * 1000));
+      if (customDeadline <= now) {
+        setCustomDeadline(nextQuarterHour(now + 2 * 60 * 60 * 1000));
       }
-      if (useParsed) setIgnoreParsed(true);
-      window.requestAnimationFrame(() => customInputRef.current?.focus());
     } else {
-      if (useParsed) setIgnoreParsed(true);
       inputRef.current?.focus();
     }
   }
-
-  const shortcutHint = globalShortcut
-    ? `Enter 保存 · Esc 收起 · 全局 ${globalShortcut}`
-    : "Enter 保存 · Esc 收起 · 窗口内 Ctrl+N";
 
   return (
     <form className="quick-add" onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
@@ -182,16 +174,12 @@ export function QuickAddBar({
         </div>
 
         {!useParsed && presetId === "custom" && (
-          <input
-            ref={customInputRef}
-            id="todo-deadline"
-            className="custom-deadline-input"
-            aria-label="自定义截止时间"
-            type="datetime-local"
-            min={toDateTimeLocalValue(now)}
+          <PixelDateTimePicker
             value={customDeadline}
-            onChange={(event) => {
-              setCustomDeadline(event.target.value);
+            now={now}
+            disabled={disabled}
+            onChange={(nextTs) => {
+              setCustomDeadline(nextTs);
               onClearError();
             }}
           />
@@ -199,7 +187,7 @@ export function QuickAddBar({
 
         <div className="quick-preview">
           <span className="quick-preview-time">
-            {previewDeadline !== null && previewState ? (
+            {previewState ? (
               <>
                 <span className="preview-dot" data-state={previewState} aria-hidden="true" />
                 {useParsed ? `识别「${parsed.matchedText}」→ ` : "截止 "}
@@ -223,8 +211,6 @@ export function QuickAddBar({
             </button>
           )}
         </div>
-
-        <p className="shortcut-hint">{shortcutHint}</p>
       </fieldset>
     </form>
   );

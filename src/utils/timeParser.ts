@@ -1,4 +1,4 @@
-export type QuickPresetId = "1h" | "3h" | "today" | "tomorrow" | "custom";
+export type QuickPresetId = "30m" | "1h" | "2h" | "3h" | "custom";
 
 export interface QuickPreset {
   id: Exclude<QuickPresetId, "custom">;
@@ -351,25 +351,11 @@ export function parseQuickTodo(rawInput: string, now: number = Date.now()): Pars
 
 /** 生成当前时刻下全部有效的快捷时间预设 */
 export function getQuickPresets(now: number = Date.now()): QuickPreset[] {
-  const base = new Date(now);
-  const today18 = addLocalDays(base, 0, 18, 0);
-  const today23 = addLocalDays(base, 0, 23, 0);
-  const tomorrow18 = addLocalDays(base, 1, 18, 0);
-
-  let todayOption: QuickPreset;
-  if (today18 - now > 15 * MINUTE_MS) {
-    todayOption = { id: "today", label: "今天18点", deadline: today18 };
-  } else if (today23 - now > 15 * MINUTE_MS) {
-    todayOption = { id: "today", label: "今晚23点", deadline: today23 };
-  } else {
-    todayOption = { id: "today", label: "+2小时", deadline: now + 2 * HOUR_MS };
-  }
-
   return [
-    { id: "1h", label: "+1小时", deadline: now + HOUR_MS },
-    { id: "3h", label: "+3小时", deadline: now + 3 * HOUR_MS },
-    todayOption,
-    { id: "tomorrow", label: "明天18点", deadline: tomorrow18 },
+    { id: "30m", label: "半小时", deadline: now + 30 * MINUTE_MS },
+    { id: "1h", label: "1小时", deadline: now + HOUR_MS },
+    { id: "2h", label: "2小时", deadline: now + 2 * HOUR_MS },
+    { id: "3h", label: "3小时", deadline: now + 3 * HOUR_MS },
   ];
 }
 
@@ -378,12 +364,5 @@ export function resolvePresetDeadline(
   now: number = Date.now(),
 ): number {
   const presets = getQuickPresets(now);
-  return presets.find((preset) => preset.id === presetId)?.deadline ?? now + 2 * HOUR_MS;
-}
-
-/** 转为 datetime-local 输入框所需的 YYYY-MM-DDTHH:mm 本机时间格式 */
-export function toDateTimeLocalValue(ts: number): string {
-  const d = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return presets.find((preset) => preset.id === presetId)?.deadline ?? now + 3 * HOUR_MS;
 }

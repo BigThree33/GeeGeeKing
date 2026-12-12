@@ -1,6 +1,8 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { getQuickPresets, toDateTimeLocalValue } from "./utils/timeParser";
-import { type TodoItem } from "./utils/urgency";
+import { PixelDateTimePicker } from "./PixelDateTimePicker";
+import { nextQuarterHour } from "./utils/calendar";
+import { getQuickPresets } from "./utils/timeParser";
+import { type TodoItem, formatDeadline } from "./utils/urgency";
 
 interface EditTodoBarProps {
   todo: TodoItem;
@@ -23,14 +25,16 @@ export function EditTodoBar({
 }: EditTodoBarProps) {
   const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(todo.title);
-  const [deadlineInput, setDeadlineInput] = useState(() => toDateTimeLocalValue(todo.deadline));
+  const [selectedDeadline, setSelectedDeadline] = useState(todo.deadline);
   // 标记用户是否主动改动过截止时间，未改动时保留原始精确毫秒时间戳（允许仅改逾期事项标题）。
   const [deadlineTouched, setDeadlineTouched] = useState(false);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   useEffect(() => {
     setTitle(todo.title);
-    setDeadlineInput(toDateTimeLocalValue(todo.deadline));
+    setSelectedDeadline(todo.deadline);
     setDeadlineTouched(false);
+    setIsPickerOpen(false);
     titleRef.current?.focus();
     titleRef.current?.select();
   }, [todo.id, todo.title, todo.deadline]);
@@ -46,7 +50,7 @@ export function EditTodoBar({
       return;
     }
 
-    const nextDeadline = deadlineTouched ? new Date(deadlineInput).getTime() : todo.deadline;
+    const nextDeadline = deadlineTouched ? selectedDeadline : todo.deadline;
     if (deadlineTouched && (!Number.isFinite(nextDeadline) || nextDeadline <= Date.now())) {
       onError("修改截止时间时请选择晚于当前的时间");
       return;
@@ -77,13 +81,22 @@ export function EditTodoBar({
     }
   }
 
+  function toggleCustomPicker() {
+    onClearError();
+    if (!isPickerOpen && selectedDeadline <= now) {
+      setSelectedDeadline(nextQuarterHour(now + 60 * 60 * 1000));
+      setDeadlineTouched(true);
+    }
+    setIsPickerOpen((open) => !open);
+  }
+
   return (
     <form className="edit-card" onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
       <fieldset disabled={disabled}>
         <div className="edit-header">
           <span>编辑 / 续柴延期</span>
           <button type="button" className="link-button" onClick={onCancel}>
-            取消 (Esc)
+            取消
           </button>
         </div>
 
@@ -108,25 +121,36 @@ export function EditTodoBar({
               title="点击立即延期保存"
               onClick={() => void applyQuickSnooze(preset.deadline)}
             >
-              续到 {preset.label}
+              续{preset.label}
             </button>
           ))}
         </div>
 
         <div className="quick-add-row">
-          <input
-            aria-label="修改截止时间"
-            type="datetime-local"
-            min={toDateTimeLocalValue(now)}
-            value={deadlineInput}
-            onChange={(event) => {
-              setDeadlineInput(event.target.value);
+          <button
+            type="button"
+            className="picker-trigger"
+            aria-expanded={isPickerOpen}
+            onClick={toggleCustomPicker}
+          >
+            <span>截止：{formatDeadline(selectedDeadline, now)}</span>
+            <span className="picker-caret" aria-hidden="true">{isPickerOpen ? "▴" : "▾"}</span>
+          </button>
+          <button className="add-button" type="submit">保存</button>
+        </div>
+
+        {isPickerOpen && (
+          <PixelDateTimePicker
+            value={selectedDeadline}
+            now={now}
+            disabled={disabled}
+            onChange={(nextTs) => {
+              setSelectedDeadline(nextTs);
               setDeadlineTouched(true);
               onClearError();
             }}
           />
-          <button className="add-button" type="submit">保存</button>
-        </div>
+        )}
       </fieldset>
     </form>
   );

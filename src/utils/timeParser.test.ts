@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getQuickPresets, parseQuickTodo, toDateTimeLocalValue } from "./timeParser";
+import { getQuickPresets, parseQuickTodo } from "./timeParser";
 
 describe("parseQuickTodo", () => {
   // 2026-12-12 14:00:00 (local)
@@ -106,19 +106,15 @@ describe("parseQuickTodo", () => {
   });
 });
 
-describe("getQuickPresets and toDateTimeLocalValue", () => {
-  it("adapts today preset label across daytime and late night", () => {
-    const afternoon = new Date(2026, 11, 12, 14, 0, 0, 0).getTime();
-    const evening = new Date(2026, 11, 12, 20, 0, 0, 0).getTime();
-    const midnight = new Date(2026, 11, 12, 23, 50, 0, 0).getTime();
-
-    expect(getQuickPresets(afternoon).find((p) => p.id === "today")?.label).toBe("今天18点");
-    expect(getQuickPresets(evening).find((p) => p.id === "today")?.label).toBe("今晚23点");
-    expect(getQuickPresets(midnight).find((p) => p.id === "today")?.label).toBe("+2小时");
-  });
-
-  it("formats local datetime input values", () => {
-    const ts = new Date(2026, 11, 12, 9, 5, 0, 0).getTime();
-    expect(toDateTimeLocalValue(ts)).toBe("2026-12-12T09:05");
+describe("getQuickPresets", () => {
+  it("provides 30m, 1h, 2h, and 3h duration presets", () => {
+    const base = new Date(2026, 11, 12, 14, 0, 0, 0).getTime();
+    const presets = getQuickPresets(base);
+    expect(presets.map((p) => [p.id, p.label, p.deadline - base])).toEqual([
+      ["30m", "半小时", 30 * 60_000],
+      ["1h", "1小时", 60 * 60_000],
+      ["2h", "2小时", 120 * 60_000],
+      ["3h", "3小时", 180 * 60_000],
+    ]);
   });
 });

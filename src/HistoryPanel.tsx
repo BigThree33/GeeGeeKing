@@ -40,7 +40,7 @@ export function HistoryPanel({
       <div className="history-header">
         <span>历史木堆（共 {archivedTodos.length + todayCompletedTodos.length} 条）</span>
         <button type="button" className="link-button" onClick={onClose}>
-          返回木堆 (Esc)
+          返回木堆
         </button>
       </div>
 

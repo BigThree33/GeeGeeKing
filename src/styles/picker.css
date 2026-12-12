@@ -1,0 +1,202 @@
+/* 2D 像素焦木风格自定义日期时间选择器，贴合木堆暖棕与电玩金配色 */
+
+.pixel-picker {
+  display: grid;
+  gap: 6px;
+  padding: 7px;
+  border: 2px solid #1d0f0c;
+  background: #24191b;
+  box-shadow: inset 2px 2px 0 #3f2b25, 2px 2px 0 #140907;
+  font-variant-numeric: tabular-nums;
+}
+
+.pixel-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pixel-picker-nav,
+.pixel-day-jumps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pixel-picker-month {
+  min-width: 78px;
+  text-align: center;
+  color: #ffe29e;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.pixel-nav-btn,
+.pixel-step-btn,
+.pixel-mini-btn {
+  box-sizing: border-box;
+  border: 2px solid #24110e;
+  background: #523326;
+  color: #ffe8bd;
+  box-shadow: inset 1px 1px 0 #7b4e38, 1px 1px 0 #160907;
+  line-height: 1;
+}
+
+.pixel-nav-btn,
+.pixel-step-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pixel-mini-btn {
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pixel-nav-btn:enabled:hover,
+.pixel-step-btn:enabled:hover,
+.pixel-mini-btn:enabled:hover {
+  background: #784630;
+  color: #fff3d1;
+}
+
+.pixel-nav-btn:enabled:active,
+.pixel-step-btn:enabled:active,
+.pixel-mini-btn:enabled:active {
+  transform: translateY(1px);
+  box-shadow: inset 1px 1px 0 #341e16;
+}
+
+.pixel-mini-btn[aria-pressed="true"] {
+  background: #8f4d2b;
+  color: #ffe94d;
+  box-shadow: inset 1px 1px 0 #c67a44, 1px 1px 0 #160907;
+}
+
+.pixel-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+  color: #b4927f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pixel-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.pixel-day-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: #2d1f22;
+  color: #f4dfc0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pixel-day-cell[data-outside="true"] {
+  background: #211719;
+  color: #82695e;
+}
+
+.pixel-day-cell[data-today="true"] {
+  border-color: #c97f3b;
+  color: #ffd57a;
+}
+
+.pixel-day-cell:disabled {
+  background: #1d1517;
+  color: #56443f;
+  border-color: transparent;
+}
+
+.pixel-day-cell:enabled:hover {
+  border-color: #c8864b;
+  background: #4e3125;
+  color: #fff2ce;
+}
+
+.pixel-day-cell[aria-pressed="true"] {
+  border: 2px solid #24110e;
+  background: #8c4b29;
+  color: #ffe94d;
+  font-weight: 900;
+  box-shadow: inset 2px 2px 0 #c17240, 1px 1px 0 #160907;
+}
+
+.pixel-time-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 2px solid #392722;
+}
+
+.pixel-clock-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pixel-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pixel-picker .pixel-time-num {
+  box-sizing: border-box;
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #6b4e41;
+  border-radius: 0;
+  background: #1b1315;
+  color: #ffe94d;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pixel-picker .pixel-time-num:focus {
+  outline: none;
+  border-color: #f5b969;
+}
+
+.pixel-clock-colon {
+  color: #e6b878;
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.pixel-minute-stops {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pixel-picker-warn {
+  margin: 0;
+  color: #ffb4a0;
+  font-size: 11px;
+}

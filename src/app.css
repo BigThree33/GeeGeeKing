@@ -126,8 +126,8 @@ button:disabled {
   gap: 0.375rem;
 }
 
-.quick-add input,
-.edit-card input {
+.quick-add input:not(.pixel-time-num),
+.edit-card input:not(.pixel-time-num) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -137,6 +137,41 @@ button:disabled {
   border-radius: 0.25rem;
   background: #21191b;
   color: #f9e8c6;
+  transition: border-color 0.12s ease;
+}
+
+.quick-add input:not(.pixel-time-num):focus,
+.edit-card input:not(.pixel-time-num):focus {
+  outline: none;
+  border-color: #f5b969;
+}
+
+.picker-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  height: 2rem;
+  padding: 0 0.55rem;
+  border: 2px solid #24110e;
+  background: #3d2821;
+  color: #ffe8bd;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 1px 1px 0 #664234, 1px 1px 0 #160907;
+}
+
+.picker-trigger:hover:not(:disabled) {
+  background: #523428;
+  border-color: #24110e;
+}
+
+.picker-caret {
+  color: #ffc073;
+  font-size: 0.75rem;
 }
 
 .quick-add input::placeholder,
@@ -183,11 +218,6 @@ button:disabled {
   color: #fff2ce;
   background: #533626;
   font-weight: 600;
-}
-
-.custom-deadline-input {
-  height: 1.9rem;
-  font-size: 0.8125rem;
 }
 
 .quick-preview {
@@ -237,17 +267,9 @@ button:disabled {
   text-decoration: underline;
 }
 
-.shortcut-hint {
-  margin: 0;
-  color: #9e8173;
-  font-size: 0.7rem;
-}
-
-button:focus-visible,
-.quick-add input:focus-visible,
-.edit-card input:focus-visible {
-  outline: 2px solid #ffd293;
-  outline-offset: 2px;
+button:focus-visible {
+  outline: 1px solid #f5b969;
+  outline-offset: 1px;
 }
 
 .todo-list,
