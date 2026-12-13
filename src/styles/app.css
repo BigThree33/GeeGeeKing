@@ -119,6 +119,12 @@ button:disabled {
   border-color: #ffbd73;
 }
 
+.quick-add,
+.edit-card {
+  position: relative;
+  z-index: 20;
+}
+
 .quick-add fieldset,
 .edit-card fieldset {
   display: grid;

@@ -7,11 +7,14 @@ import {
   setLocalTimeParts,
 } from "../utils/calendar";
 
+import { formatDeadline } from "../utils/urgency";
+
 interface PixelDateTimePickerProps {
   value: number;
   now: number;
   disabled?: boolean;
   onChange: (nextTimestamp: number) => void;
+  onConfirm?: () => void;
 }
 
 const MINUTE_QUICK_STOPS = [0, 15, 30, 45] as const;
@@ -33,6 +36,7 @@ export function PixelDateTimePicker({
   now,
   disabled = false,
   onChange,
+  onConfirm,
 }: PixelDateTimePickerProps) {
   const selected = new Date(value);
   const [viewYear, setViewYear] = useState(() => selected.getFullYear());
@@ -283,6 +287,20 @@ export function PixelDateTimePicker({
 
       {isInvalidPast && (
         <p className="pixel-picker-warn">当前所选时刻已过去，请向后调整时间</p>
+      )}
+
+      {onConfirm && (
+        <div className="pixel-picker-footer">
+          <span className="pixel-picker-summary">{formatDeadline(value, now)}</span>
+          <button
+            type="button"
+            className="pixel-confirm-btn"
+            disabled={disabled || isInvalidPast}
+            onClick={onConfirm}
+          >
+            确定
+          </button>
+        </div>
       )}
     </div>
   );

@@ -1,5 +1,18 @@
 /* 2D 像素焦木风格自定义日期时间选择器，贴合木堆暖棕与电玩金配色 */
 
+/* 浮层定位：覆盖在木堆上方，绝不挤压下方列表高度 */
+.picker-popover {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: calc(100vh - 165px);
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72), 2px 2px 0 #140907;
+}
+
 .pixel-picker {
   display: grid;
   gap: 6px;
@@ -199,4 +212,41 @@
   margin: 0;
   color: #ffb4a0;
   font-size: 11px;
+}
+
+.pixel-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 2px solid #392722;
+}
+
+.pixel-picker-summary {
+  color: #e6c6a9;
+  font-size: 11px;
+}
+
+.pixel-confirm-btn {
+  padding: 2px 10px;
+  border: 2px solid #24110e;
+  background: #d9914b;
+  color: #24110e;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: inset 1px 1px 0 #ffcb80, 1px 1px 0 #160907;
+}
+
+.pixel-confirm-btn:enabled:hover {
+  background: #f0ab5e;
+}
+
+.pixel-confirm-btn:enabled:active {
+  transform: translateY(1px);
+  box-shadow: inset 1px 1px 0 #8a5321;
+}
+
+.pixel-confirm-btn:disabled {
+  opacity: 0.45;
 }

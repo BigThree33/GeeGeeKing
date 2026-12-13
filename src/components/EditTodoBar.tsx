@@ -24,6 +24,8 @@ export function EditTodoBar({
   onCancel,
 }: EditTodoBarProps) {
   const titleRef = useRef<HTMLInputElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [title, setTitle] = useState(todo.title);
   const [selectedDeadline, setSelectedDeadline] = useState(todo.deadline);
   // 标记用户是否主动改动过截止时间，未改动时保留原始精确毫秒时间戳（允许仅改逾期事项标题）。
@@ -38,6 +40,20 @@ export function EditTodoBar({
     titleRef.current?.focus();
     titleRef.current?.select();
   }, [todo.id, todo.title, todo.deadline]);
+
+  useEffect(() => {
+    if (!isPickerOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (popoverRef.current?.contains(target) || triggerRef.current?.contains(target)) {
+        return;
+      }
+      setIsPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isPickerOpen]);
 
   const presets = getQuickPresets(now);
 
@@ -64,6 +80,12 @@ export function EditTodoBar({
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
+      if (isPickerOpen) {
+        setIsPickerOpen(false);
+        titleRef.current?.focus();
+        return;
+      }
       onClearError();
       onCancel();
       return;
@@ -128,6 +150,7 @@ export function EditTodoBar({
 
         <div className="quick-add-row">
           <button
+            ref={triggerRef}
             type="button"
             className="picker-trigger"
             aria-expanded={isPickerOpen}
@@ -138,8 +161,10 @@ export function EditTodoBar({
           </button>
           <button className="add-button" type="submit">保存</button>
         </div>
+      </fieldset>
 
-        {isPickerOpen && (
+      {isPickerOpen && (
+        <div ref={popoverRef} className="picker-popover">
           <PixelDateTimePicker
             value={selectedDeadline}
             now={now}
@@ -149,9 +174,13 @@ export function EditTodoBar({
               setDeadlineTouched(true);
               onClearError();
             }}
+            onConfirm={() => {
+              setIsPickerOpen(false);
+              titleRef.current?.focus();
+            }}
           />
-        )}
-      </fieldset>
+        </div>
+      )}
     </form>
   );
 }

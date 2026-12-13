@@ -44,15 +44,21 @@ export function QuickAddBar({
   onClose,
 }: QuickAddBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const customTriggerRef = useRef<HTMLButtonElement>(null);
   const [rawInput, setRawInput] = useState("");
   const [presetId, setPresetId] = useState<QuickPresetId>(loadSavedPreset);
   const [customDeadline, setCustomDeadline] = useState<number>(() =>
     nextQuarterHour(Date.now() + 2 * 60 * 60 * 1000),
   );
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [ignoreParsed, setIgnoreParsed] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setIsPickerOpen(false);
+      return;
+    }
     // 窗口刚从最小化或后台唤起时，下一帧补一次聚焦确保光标落入输入框。
     inputRef.current?.focus();
     const raf = window.requestAnimationFrame(() => {
@@ -60,6 +66,23 @@ export function QuickAddBar({
     });
     return () => window.cancelAnimationFrame(raf);
   }, [isOpen, focusToken]);
+
+  useEffect(() => {
+    if (!isPickerOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (
+        popoverRef.current?.contains(target) ||
+        customTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setIsPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isPickerOpen]);
 
   if (!isOpen) return null;
 
@@ -111,6 +134,7 @@ export function QuickAddBar({
     if (await onSubmitTodo(cleanTitle, deadline)) {
       setRawInput("");
       setIgnoreParsed(false);
+      setIsPickerOpen(false);
       if (presetId === "custom") {
         setCustomDeadline(nextQuarterHour(Date.now() + 2 * 60 * 60 * 1000));
       }
@@ -121,6 +145,12 @@ export function QuickAddBar({
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
+      if (isPickerOpen) {
+        setIsPickerOpen(false);
+        inputRef.current?.focus();
+        return;
+      }
       onClearError();
       onClose();
       return;
@@ -132,7 +162,23 @@ export function QuickAddBar({
   }
 
   function selectPreset(nextPreset: QuickPresetId) {
+    onClearError();
+    if (useParsed) setIgnoreParsed(true);
+    if (nextPreset === "custom") {
+      if (presetId === "custom") {
+        setIsPickerOpen((open) => !open);
+      } else {
+        setPresetId("custom");
+        if (customDeadline <= now) {
+          setCustomDeadline(nextQuarterHour(now + 2 * 60 * 60 * 1000));
+        }
+        setIsPickerOpen(true);
+      }
+      return;
+    }
+
     setPresetId(nextPreset);
+    setIsPickerOpen(false);
     if (STORED_PRESETS.has(nextPreset)) {
       try {
         window.localStorage.setItem(PRESET_STORAGE_KEY, nextPreset);
@@ -140,15 +186,7 @@ export function QuickAddBar({
         // 忽略存储异常
       }
     }
-    onClearError();
-    if (useParsed) setIgnoreParsed(true);
-    if (nextPreset === "custom") {
-      if (customDeadline <= now) {
-        setCustomDeadline(nextQuarterHour(now + 2 * 60 * 60 * 1000));
-      }
-    } else {
-      inputRef.current?.focus();
-    }
+    inputRef.current?.focus();
   }
 
   return (
@@ -184,26 +222,16 @@ export function QuickAddBar({
             </button>
           ))}
           <button
+            ref={customTriggerRef}
             type="button"
             className="preset-chip"
             aria-pressed={!useParsed && presetId === "custom"}
+            aria-expanded={!useParsed && isPickerOpen}
             onClick={() => selectPreset("custom")}
           >
             自定义
           </button>
         </div>
-
-        {!useParsed && presetId === "custom" && (
-          <PixelDateTimePicker
-            value={customDeadline}
-            now={now}
-            disabled={disabled}
-            onChange={(nextTs) => {
-              setCustomDeadline(nextTs);
-              onClearError();
-            }}
-          />
-        )}
 
         <div className="quick-preview">
           <span className="quick-preview-time">
@@ -232,6 +260,24 @@ export function QuickAddBar({
           )}
         </div>
       </fieldset>
+
+      {!useParsed && isPickerOpen && (
+        <div ref={popoverRef} className="picker-popover">
+          <PixelDateTimePicker
+            value={customDeadline}
+            now={now}
+            disabled={disabled}
+            onChange={(nextTs) => {
+              setCustomDeadline(nextTs);
+              onClearError();
+            }}
+            onConfirm={() => {
+              setIsPickerOpen(false);
+              inputRef.current?.focus();
+            }}
+          />
+        </div>
+      )}
     </form>
   );
 }
