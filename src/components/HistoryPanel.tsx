@@ -1,4 +1,4 @@
-import { type TodoItem, formatDeadline, isSameLocalDay } from "./utils/urgency";
+import { type TodoItem, formatDeadline, isSameLocalDay } from "../utils/urgency";
 
 interface HistoryPanelProps {
   todos: TodoItem[];

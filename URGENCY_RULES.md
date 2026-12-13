@@ -57,7 +57,7 @@
 
 逾期木头既可以直接点击完成，也可以通过右侧 `✎` 或右键打开编辑面板一键「续柴延期」。
 
-实现位置：[WoodTodo 交互与动画兜底](src/WoodTodo.tsx#L53)、[防误触与撤销逻辑](src/App.tsx#L218)。
+实现位置：[WoodTodo 交互与动画兜底](src/components/WoodTodo.tsx#L53)、[防误触与撤销逻辑](src/App.tsx#L251)。
 
 ## 5. 显示范围、排序与历史木堆
 

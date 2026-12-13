@@ -1,13 +1,13 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { PixelDateTimePicker } from "./PixelDateTimePicker";
-import { nextQuarterHour } from "./utils/calendar";
+import { nextQuarterHour } from "../utils/calendar";
 import {
   type QuickPresetId,
   getQuickPresets,
   parseQuickTodo,
   resolvePresetDeadline,
-} from "./utils/timeParser";
-import { STATE_LABELS, formatDeadline, formatRemaining, getTodoState } from "./utils/urgency";
+} from "../utils/timeParser";
+import { STATE_LABELS, formatDeadline, formatRemaining, getTodoState } from "../utils/urgency";
 
 interface QuickAddBarProps {
   isOpen: boolean;

@@ -18,8 +18,6 @@ struct ManagedWindowState {
     state: Mutex<WindowState>,
 }
 
-struct RegisteredShortcut(Option<String>);
-
 fn todos_path(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_data_dir()
@@ -64,11 +62,6 @@ async fn update_todos(app: AppHandle, change: TodoChange) -> Result<Vec<Todo>, S
 }
 
 #[tauri::command]
-fn get_quick_add_shortcut(shortcut: State<'_, RegisteredShortcut>) -> Option<String> {
-    shortcut.0.clone()
-}
-
-#[tauri::command]
 fn set_window_pin(
     app: AppHandle,
     managed: State<'_, ManagedWindowState>,
@@ -85,30 +78,23 @@ fn set_window_pin(
     Ok(pinned)
 }
 
-fn register_quick_add_shortcut(app: &AppHandle) -> Option<String> {
+fn register_quick_add_shortcut(app: &AppHandle) {
     // 优先注册 Alt+Shift+G，被其他软件占用时自动回退到 Ctrl+Alt+G，避免启动失败。
     let candidates = [
-        (
-            Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyG),
-            "Alt+Shift+G",
-        ),
-        (
-            Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG),
-            "Ctrl+Alt+G",
-        ),
+        Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyG),
+        Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG),
     ];
 
-    for (shortcut, label) in candidates {
+    for shortcut in candidates {
         let register_result = app.global_shortcut().on_shortcut(shortcut, |app, _, event| {
             if event.state() == ShortcutState::Pressed {
                 focus_main_window(app, true);
             }
         });
         if register_result.is_ok() {
-            return Some(label.into());
+            return;
         }
     }
-    None
 }
 
 fn main() {
@@ -137,8 +123,7 @@ fn main() {
                 state: Mutex::new(initial_state),
             });
 
-            let active_shortcut = register_quick_add_shortcut(app.handle());
-            app.manage(RegisteredShortcut(active_shortcut));
+            register_quick_add_shortcut(app.handle());
 
             Ok(())
         })
@@ -176,7 +161,6 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_todos,
             update_todos,
-            get_quick_add_shortcut,
             set_window_pin
         ])
         .run(tauri::generate_context!())

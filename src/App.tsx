@@ -2,9 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EditTodoBar } from "./EditTodoBar";
-import { HistoryPanel } from "./HistoryPanel";
-import { QuickAddBar } from "./QuickAddBar";
+import { EditTodoBar } from "./components/EditTodoBar";
+import { HistoryPanel } from "./components/HistoryPanel";
+import { QuickAddBar } from "./components/QuickAddBar";
+import { preloadWoodSprites, WoodTodo } from "./components/WoodTodo";
 import { computeNextTickDelay } from "./utils/scheduler";
 import {
   type TodoItem,
@@ -12,7 +13,6 @@ import {
   isSameLocalDay,
   sortVisibleTodos,
 } from "./utils/urgency";
-import { preloadWoodSprites, WoodTodo } from "./WoodTodo";
 
 type TodoChange =
   | { kind: "add"; id: string; title: string; deadline: number }
@@ -224,6 +224,9 @@ export default function App() {
         } else if (editingTodo) {
           event.preventDefault();
           setEditingTodo(null);
+        } else if (isQuickAddOpen) {
+          event.preventDefault();
+          setIsQuickAddOpen(false);
         }
         return;
       }
@@ -237,7 +240,7 @@ export default function App() {
     };
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [editingTodo, isHistoryOpen, openQuickAdd, toast]);
+  }, [editingTodo, isHistoryOpen, isQuickAddOpen, openQuickAdd, toast]);
 
   const finishWatering = useCallback((id: string) => {
     setWateringIds((prev) => {
@@ -330,11 +333,7 @@ export default function App() {
       .map((todo) => todo.id) ?? [];
 
   const historyCount =
-    todos?.filter(
-      (todo) =>
-        todo.dismissed ||
-        (todo.completed && (todo.completedAt === undefined || !isSameLocalDay(todo.completedAt, now))),
-    ).length ?? 0;
+    todos?.filter((todo) => todo.dismissed || todo.completed).length ?? 0;
 
   return (
     <main className="app">

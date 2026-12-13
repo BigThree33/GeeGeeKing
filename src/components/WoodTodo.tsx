@@ -7,13 +7,13 @@ import {
   formatDeadline,
   formatRemaining,
   getTodoState,
-} from "./utils/urgency";
-import calm from "./assets/sprites/wood-v4/calm.png";
-import urgent from "./assets/sprites/wood-v4/urgent.png";
-import critical from "./assets/sprites/wood-v4/critical.png";
-import overdue from "./assets/sprites/wood-v4/overdue.png";
-import watering from "./assets/sprites/wood-v4/watering.png";
-import done from "./assets/sprites/wood-v4/done.png";
+} from "../utils/urgency";
+import calm from "../assets/sprites/wood-v4/calm.png";
+import urgent from "../assets/sprites/wood-v4/urgent.png";
+import critical from "../assets/sprites/wood-v4/critical.png";
+import overdue from "../assets/sprites/wood-v4/overdue.png";
+import watering from "../assets/sprites/wood-v4/watering.png";
+import done from "../assets/sprites/wood-v4/done.png";
 
 const sprites: Record<WoodState, string> = { calm, urgent, critical, overdue, watering, done };
 

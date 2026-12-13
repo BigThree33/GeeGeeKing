@@ -1,8 +1,8 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { PixelDateTimePicker } from "./PixelDateTimePicker";
-import { nextQuarterHour } from "./utils/calendar";
-import { getQuickPresets } from "./utils/timeParser";
-import { type TodoItem, formatDeadline } from "./utils/urgency";
+import { nextQuarterHour } from "../utils/calendar";
+import { getQuickPresets } from "../utils/timeParser";
+import { type TodoItem, formatDeadline } from "../utils/urgency";
 
 interface EditTodoBarProps {
   todo: TodoItem;
