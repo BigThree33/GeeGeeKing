@@ -20,6 +20,19 @@ interface QuickAddBarProps {
   onClose: () => void;
 }
 
+const PRESET_STORAGE_KEY = "geegeeking_quick_preset";
+const STORED_PRESETS = new Set<QuickPresetId>(["30m", "1h", "2h", "3h"]);
+
+function loadSavedPreset(): QuickPresetId {
+  try {
+    const saved = window.localStorage.getItem(PRESET_STORAGE_KEY) as QuickPresetId | null;
+    if (saved && STORED_PRESETS.has(saved)) return saved;
+  } catch {
+    // 忽略受限环境下的存储异常
+  }
+  return "3h";
+}
+
 export function QuickAddBar({
   isOpen,
   focusToken,
@@ -32,7 +45,7 @@ export function QuickAddBar({
 }: QuickAddBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [rawInput, setRawInput] = useState("");
-  const [presetId, setPresetId] = useState<QuickPresetId>("3h");
+  const [presetId, setPresetId] = useState<QuickPresetId>(loadSavedPreset);
   const [customDeadline, setCustomDeadline] = useState<number>(() =>
     nextQuarterHour(Date.now() + 2 * 60 * 60 * 1000),
   );
@@ -101,7 +114,7 @@ export function QuickAddBar({
       if (presetId === "custom") {
         setCustomDeadline(nextQuarterHour(Date.now() + 2 * 60 * 60 * 1000));
       }
-      inputRef.current?.focus();
+      onClose();
     }
   }
 
@@ -120,6 +133,13 @@ export function QuickAddBar({
 
   function selectPreset(nextPreset: QuickPresetId) {
     setPresetId(nextPreset);
+    if (STORED_PRESETS.has(nextPreset)) {
+      try {
+        window.localStorage.setItem(PRESET_STORAGE_KEY, nextPreset);
+      } catch {
+        // 忽略存储异常
+      }
+    }
     onClearError();
     if (useParsed) setIgnoreParsed(true);
     if (nextPreset === "custom") {

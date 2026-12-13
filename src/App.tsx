@@ -94,7 +94,8 @@ export default function App() {
           return next;
         });
       }
-      // 保存可能跨过午夜，同步日期，避免刚完成的木头短暂消失。
+      // 保存可能跨过午夜，同步日期，避免刚完成的木头短暂消失；任意写入操作后统一收起新增面板。
+      setIsQuickAddOpen(false);
       setNow(Date.now());
       return true;
     } catch (reason) {
@@ -112,17 +113,6 @@ export default function App() {
     try {
       const loaded = await invoke<TodoItem[]>("list_todos");
       setTodos(loaded);
-      const current = Date.now();
-      const hasVisible = loaded.some(
-        (todo) =>
-          !todo.dismissed &&
-          (!todo.completed ||
-            (todo.completedAt !== undefined && isSameLocalDay(todo.completedAt, current))),
-      );
-      if (!hasVisible) {
-        setIsQuickAddOpen(true);
-        setQuickAddFocusToken((token) => token + 1);
-      }
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -304,6 +294,7 @@ export default function App() {
 
   async function togglePin() {
     if (isChangingPin) return;
+    setIsQuickAddOpen(false);
     const nextPinned = !isPinned;
     setIsChangingPin(true);
     try {
