@@ -55,6 +55,9 @@ pub enum TodoChange {
     RestoreMany {
         ids: Vec<String>,
     },
+    Delete {
+        id: String,
+    },
 }
 
 pub fn current_time_millis() -> Result<u64, String> {
@@ -255,6 +258,13 @@ pub fn update_todos_at(path: &Path, change: TodoChange) -> Result<Vec<Todo>, Str
             }
             if !changed {
                 return Ok(todos);
+            }
+        }
+        TodoChange::Delete { id } => {
+            let before = todos.len();
+            todos.retain(|todo| todo.id != id);
+            if todos.len() == before {
+                return Err("找不到这条待办".into());
             }
         }
     }
@@ -499,6 +509,13 @@ mod tests {
         )
         .unwrap();
         assert!(batch_restored.iter().all(|todo| !todo.dismissed));
+
+        // 彻底删除记录
+        let after_delete =
+            update_todos_at(&tmp.path, TodoChange::Delete { id: "old2".into() }).unwrap();
+        assert_eq!(after_delete.len(), 1);
+        assert_eq!(after_delete[0].id, "old1");
+        assert!(update_todos_at(&tmp.path, TodoChange::Delete { id: "old2".into() }).is_err());
     }
 
     #[test]

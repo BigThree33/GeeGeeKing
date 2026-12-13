@@ -258,6 +258,18 @@ button:disabled {
   font-weight: 600;
 }
 
+.preset-chip.danger {
+  border-color: #8c3f37;
+  color: #ffb8ac;
+  background: #3d1d1b;
+}
+
+.preset-chip.danger:hover:not(:disabled) {
+  border-color: #d96254;
+  color: #ffe3de;
+  background: #5c2723;
+}
+
 .quick-preview {
   display: flex;
   align-items: center;
@@ -388,6 +400,13 @@ button:focus-visible {
 .history-sub {
   color: #b4988a;
   font-size: 0.7rem;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
 }
 
 .undo-toast {

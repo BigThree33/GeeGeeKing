@@ -22,7 +22,8 @@ type TodoChange =
   | { kind: "dismiss"; id: string }
   | { kind: "restore"; id: string }
   | { kind: "dismissMany"; ids: string[] }
-  | { kind: "restoreMany"; ids: string[] };
+  | { kind: "restoreMany"; ids: string[] }
+  | { kind: "delete"; id: string };
 
 interface ToastMessage {
   id: number;
@@ -86,7 +87,7 @@ export default function App() {
           next.add(change.id);
           return next;
         });
-      } else if (change.kind === "uncomplete") {
+      } else if (change.kind === "uncomplete" || change.kind === "delete") {
         setWateringIds((prev) => {
           if (!prev.has(change.id)) return prev;
           const next = new Set(prev);
@@ -438,6 +439,7 @@ export default function App() {
             if (ok) showToast(`已重新点燃「${truncateLabel(todo.title)}」`);
             return ok;
           }}
+          onDelete={(todo) => saveChange({ kind: "delete", id: todo.id })}
           onClose={() => setIsHistoryOpen(false)}
         />
       ) : (
