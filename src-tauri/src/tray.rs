@@ -6,16 +6,29 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
-use crate::{focus_main_window, persist_managed_window_state, AppQuitting, ManagedWindowState};
+use crate::{
+    focus_main_window, persist_managed_window_state, reminder::ReminderController, AppQuitting,
+    ManagedWindowState,
+};
 
 const MENU_SHOW: &str = "tray_show";
 const MENU_QUICK_ADD: &str = "tray_quick_add";
+const MENU_NOTIFY: &str = "tray_notify";
 const MENU_AUTOSTART: &str = "tray_autostart";
 const MENU_QUIT: &str = "tray_quit";
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, MENU_SHOW, "显示主窗口", true, None::<&str>)?;
     let quick_add_item = MenuItem::with_id(app, MENU_QUICK_ADD, "快速新增待办", true, None::<&str>)?;
+    let notify_enabled = app.state::<ReminderController>().is_enabled();
+    let notify_item = CheckMenuItem::with_id(
+        app,
+        MENU_NOTIFY,
+        "20分钟内到期提醒",
+        true,
+        notify_enabled,
+        None::<&str>,
+    )?;
     let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart_item = CheckMenuItem::with_id(
         app,
@@ -36,12 +49,14 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &show_item,
             &quick_add_item,
             &sep1,
+            &notify_item,
             &autostart_item,
             &sep2,
             &quit_item,
         ],
     )?;
 
+    let notify_for_event = notify_item.clone();
     let autostart_for_event = autostart_item.clone();
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .tooltip("GeeGeeKing · 待办木堆")
@@ -50,6 +65,17 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| match event.id().as_ref() {
             MENU_SHOW => focus_main_window(app, false),
             MENU_QUICK_ADD => focus_main_window(app, true),
+            MENU_NOTIFY => {
+                let controller = app.state::<ReminderController>();
+                let next_enabled = !controller.is_enabled();
+                controller.set_enabled(next_enabled);
+                let managed = app.state::<ManagedWindowState>();
+                if let Ok(mut guard) = managed.state.lock() {
+                    guard.notifications_enabled = next_enabled;
+                }
+                persist_managed_window_state(&managed);
+                let _ = notify_for_event.set_checked(next_enabled);
+            }
             MENU_AUTOSTART => {
                 let manager = app.autolaunch();
                 let currently_enabled = manager.is_enabled().unwrap_or(false);

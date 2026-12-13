@@ -1,8 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod reminder;
 mod storage;
 mod tray;
 mod window_state;
+
+use reminder::{spawn_reminder_worker, ReminderController};
 
 use std::{
     path::PathBuf,
@@ -23,7 +26,7 @@ const QUICK_ADD_EVENT: &str = "geegeeking://quick-add";
 
 pub struct ManagedWindowState {
     path: Option<PathBuf>,
-    state: Mutex<WindowState>,
+    pub state: Mutex<WindowState>,
 }
 
 pub struct AppQuitting(pub AtomicBool);
@@ -64,11 +67,17 @@ async fn list_todos(app: AppHandle) -> Result<Vec<Todo>, String> {
 }
 
 #[tauri::command]
-async fn update_todos(app: AppHandle, change: TodoChange) -> Result<Vec<Todo>, String> {
+async fn update_todos(
+    app: AppHandle,
+    reminder: State<'_, ReminderController>,
+    change: TodoChange,
+) -> Result<Vec<Todo>, String> {
     let path = todos_path(&app)?;
-    tauri::async_runtime::spawn_blocking(move || update_todos_at(&path, change))
+    let todos = tauri::async_runtime::spawn_blocking(move || update_todos_at(&path, change))
         .await
-        .map_err(|error| format!("更新待办任务异常：{error}"))?
+        .map_err(|error| format!("更新待办任务异常：{error}"))??;
+    reminder.wake();
+    Ok(todos)
 }
 
 #[tauri::command]
@@ -116,6 +125,7 @@ fn main() {
             MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             let state_path = app
@@ -127,6 +137,7 @@ fn main() {
                 .as_deref()
                 .map(load_window_state)
                 .unwrap_or_default();
+            let notifications_enabled = initial_state.notifications_enabled;
 
             if let Some(window) = app.get_webview_window("main") {
                 apply_window_state(&window, &initial_state);
@@ -137,6 +148,13 @@ fn main() {
                 state: Mutex::new(initial_state),
             });
             app.manage(AppQuitting(AtomicBool::new(false)));
+
+            let controller = spawn_reminder_worker(
+                app.handle().clone(),
+                todos_path(app.handle()).ok(),
+                notifications_enabled,
+            );
+            app.manage(controller);
 
             tray::setup_tray(app.handle())?;
             register_quick_add_shortcut(app.handle());

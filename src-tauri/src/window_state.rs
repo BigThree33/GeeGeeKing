@@ -18,11 +18,13 @@ pub struct WindowState {
     pub y: Option<i32>,
     pub width: Option<u32>,
     pub height: Option<u32>,
-    #[serde(default = "default_always_on_top")]
+    #[serde(default = "default_true")]
     pub always_on_top: bool,
+    #[serde(default = "default_true")]
+    pub notifications_enabled: bool,
 }
 
-fn default_always_on_top() -> bool {
+fn default_true() -> bool {
     true
 }
 
@@ -34,6 +36,7 @@ impl Default for WindowState {
             width: None,
             height: None,
             always_on_top: true,
+            notifications_enabled: true,
         }
     }
 }
@@ -125,6 +128,7 @@ mod tests {
             width: Some(360),
             height: Some(560),
             always_on_top: false,
+            notifications_enabled: false,
         };
         save_window_state(&path, &state).unwrap();
         assert_eq!(load_window_state(&path), state);
