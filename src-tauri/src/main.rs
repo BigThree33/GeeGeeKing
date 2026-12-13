@@ -1,11 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod storage;
+mod tray;
 mod window_state;
 
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+};
 use storage::{list_todos_at, update_todos_at, Todo, TodoChange};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use window_state::{
     apply_window_state, load_window_state, save_window_state, window_state_path, WindowState,
@@ -13,10 +21,12 @@ use window_state::{
 
 const QUICK_ADD_EVENT: &str = "geegeeking://quick-add";
 
-struct ManagedWindowState {
+pub struct ManagedWindowState {
     path: Option<PathBuf>,
     state: Mutex<WindowState>,
 }
+
+pub struct AppQuitting(pub AtomicBool);
 
 fn todos_path(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
@@ -25,7 +35,7 @@ fn todos_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| format!("无法定位待办文件：{error}"))
 }
 
-fn focus_main_window(app: &AppHandle, open_quick_add: bool) {
+pub fn focus_main_window(app: &AppHandle, open_quick_add: bool) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
@@ -36,7 +46,7 @@ fn focus_main_window(app: &AppHandle, open_quick_add: bool) {
     }
 }
 
-fn persist_managed_window_state(managed: &ManagedWindowState) {
+pub fn persist_managed_window_state(managed: &ManagedWindowState) {
     let Some(path) = managed.path.as_ref() else {
         return;
     };
@@ -102,6 +112,10 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             focus_main_window(app, false);
         }))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             let state_path = app
@@ -122,7 +136,9 @@ fn main() {
                 path: state_path,
                 state: Mutex::new(initial_state),
             });
+            app.manage(AppQuitting(AtomicBool::new(false)));
 
+            tray::setup_tray(app.handle())?;
             register_quick_add_shortcut(app.handle());
 
             Ok(())
@@ -134,7 +150,9 @@ fn main() {
             let managed = window.state::<ManagedWindowState>();
             match event {
                 WindowEvent::Moved(pos) => {
-                    if !window.is_minimized().unwrap_or(false) {
+                    if window.is_visible().unwrap_or(false)
+                        && !window.is_minimized().unwrap_or(false)
+                    {
                         if let Ok(mut guard) = managed.state.lock() {
                             guard.x = Some(pos.x);
                             guard.y = Some(pos.y);
@@ -142,7 +160,8 @@ fn main() {
                     }
                 }
                 WindowEvent::Resized(size) => {
-                    if !window.is_minimized().unwrap_or(false)
+                    if window.is_visible().unwrap_or(false)
+                        && !window.is_minimized().unwrap_or(false)
                         && size.width > 0
                         && size.height > 0
                     {
@@ -152,8 +171,17 @@ fn main() {
                         }
                     }
                 }
-                WindowEvent::CloseRequested { .. } => {
+                WindowEvent::CloseRequested { api, .. } => {
                     persist_managed_window_state(&managed);
+                    if !window
+                        .state::<AppQuitting>()
+                        .0
+                        .load(Ordering::Relaxed)
+                    {
+                        // 点击关闭按钮时收入系统托盘，保持全局热键与后台提醒在线；真正退出从托盘菜单触发。
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
                 _ => {}
             }
