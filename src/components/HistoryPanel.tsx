@@ -37,7 +37,8 @@ export function HistoryPanel({
 
   return (
     <section className="history-panel" aria-label="历史与已收起待办">
-      <div className="history-header">
+      <div className="history-panel-content">
+        <div className="history-header">
         <span>历史木堆（共 {archivedTodos.length + todayCompletedTodos.length} 条）</span>
         <button type="button" className="link-button" onClick={onClose}>
           返回木堆
@@ -97,8 +98,9 @@ export function HistoryPanel({
                 </button>
               </li>
             ))}
-          </ul>
-        )}
+            </ul>
+          )}
+        </div>
       </div>
     </section>
   );

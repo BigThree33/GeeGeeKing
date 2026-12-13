@@ -5,8 +5,39 @@
   background: #21191b;
 }
 
+html,
 body {
   margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 所有滚动容器统一使用暖木自定义滚动条，禁用系统默认滚动条 */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #6c4d40;
+  border: 1px solid #24110e;
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #966850;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: #b87f5a;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 button,
@@ -27,6 +58,7 @@ button:disabled {
   box-sizing: border-box;
   container-type: inline-size;
   height: 100vh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 0.875rem 1rem 0;
@@ -277,29 +309,32 @@ button:focus-visible {
   min-height: 0;
   flex: 1;
   overflow: hidden auto;
-  scrollbar-width: thin;
-  scrollbar-color: #755648 transparent;
+  scrollbar-gutter: stable;
+  /* 左右延伸至窗口边距，滚动条始终落在右侧留白中，不挤压主体宽度。 */
+  margin-inline: -1rem;
 }
 
 .todo-list {
   margin-top: 0.25rem;
-  /* 左右留白分别容纳状态标签、操作按钮与滚动条。 */
-  margin-inline: -1rem;
   padding-bottom: 2.5rem;
 }
 
-.todo-list-content {
-  /* 列表与表单左对齐，滚动条出现时木头的位置保持不变。 */
+.todo-list-content,
+.history-panel-content {
+  /* 与顶栏/表单严格左对齐，滚动条出现或消失时左侧内容零位移。 */
   display: flow-root;
   inline-size: 100cqi;
   margin-inline-start: 1rem;
 }
 
 .history-panel {
+  padding: 0.25rem 0 3rem;
+}
+
+.history-panel-content {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  padding: 0.25rem 0 3rem;
 }
 
 .history-group h2 {
