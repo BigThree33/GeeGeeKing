@@ -10,9 +10,17 @@ use std::{
     thread,
     time::Duration,
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_notification::NotificationExt;
 
-use crate::reminder::ReminderController;
+use crate::{
+    ai_attention::{
+        diff_attention, format_attention_notification, snapshot_attention, AiAlertSwitch,
+    },
+    reminder::ReminderController,
+    storage::list_todos_at,
+    tray::refresh_tray_tooltip,
+};
 
 pub const TODOS_CHANGED_EVENT: &str = "geegeeking://todos-changed";
 const DEBOUNCE_WINDOW: Duration = Duration::from_millis(150);
@@ -60,11 +68,23 @@ fn event_touches_todos_file(event: &Event, target_file_name: &OsStr) -> bool {
         .any(|p| p.file_name() == Some(target_file_name))
 }
 
+/// 主窗口可见、未最小化且处于前台时，用户已能直接看到木头状态，无需额外系统通知。
+fn main_window_is_active(app: &AppHandle) -> bool {
+    app.get_webview_window("main")
+        .map(|w| {
+            w.is_visible().unwrap_or(false)
+                && !w.is_minimized().unwrap_or(false)
+                && w.is_focused().unwrap_or(false)
+        })
+        .unwrap_or(false)
+}
+
 pub fn spawn_todos_watcher(
     app: AppHandle,
     todos_path: PathBuf,
     tracker: FileSnapshotTracker,
     reminder_wake: ReminderController,
+    ai_alerts: AiAlertSwitch,
 ) {
     let Some(watch_dir) = todos_path.parent().map(Path::to_path_buf) else {
         return;
@@ -76,6 +96,10 @@ pub fn spawn_todos_watcher(
     tracker.record_current_file(&todos_path);
 
     thread::spawn(move || {
+        // 以启动时的状态为基线，避免把已有的待处理任务在启动瞬间重复通知。
+        let mut attention = list_todos_at(&todos_path)
+            .map(|todos| snapshot_attention(&todos))
+            .unwrap_or_default();
         let (tx, rx) = mpsc::channel::<()>();
         let target_for_cb = target_name.clone();
 
@@ -103,6 +127,20 @@ pub fn spawn_todos_watcher(
             if tracker.check_external_modification(&todos_path) {
                 reminder_wake.wake();
                 let _ = app.emit(TODOS_CHANGED_EVENT, ());
+            }
+
+            // 桌面端自身只会把任务改回 doing / done，进入 waiting_you / review 只可能来自 AI，
+            // 因此每次文件变化都刷新基线，确保「打回后再次提交」能重新提醒。
+            if let Ok(todos) = list_todos_at(&todos_path) {
+                let events = diff_attention(&attention, &todos);
+                attention = snapshot_attention(&todos);
+                refresh_tray_tooltip(&app, &todos);
+                if !events.is_empty() && ai_alerts.is_enabled() && !main_window_is_active(&app) {
+                    for event in &events {
+                        let (title, body) = format_attention_notification(event);
+                        let _ = app.notification().builder().title(title).body(body).show();
+                    }
+                }
             }
         }
     });

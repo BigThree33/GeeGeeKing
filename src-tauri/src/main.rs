@@ -1,13 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai_attention;
 mod ai_config;
+mod ai_setup;
 mod reminder;
 mod storage;
 mod tray;
 mod watcher;
 mod window_state;
 
+use ai_attention::AiAlertSwitch;
 use ai_config::{build_ai_integration_config, resolve_mcp_binary_path, AiIntegrationConfig};
+use ai_setup::{AgentSetupStatus, AgentTarget, ApplyOutcome};
 use reminder::{spawn_reminder_worker, ReminderController};
 use watcher::{spawn_todos_watcher, FileSnapshotTracker};
 
@@ -111,6 +115,7 @@ async fn update_todos(
     .await
     .map_err(|error| format!("更新待办任务异常：{error}"))??;
     reminder.wake();
+    tray::refresh_tray_tooltip(&app, &todos);
     Ok(todos)
 }
 
@@ -136,6 +141,42 @@ fn get_ai_integration_config(app: AppHandle) -> Result<AiIntegrationConfig, Stri
     let data_path = todos_path(&app)?;
     let mcp_path = resolve_mcp_binary_path();
     Ok(build_ai_integration_config(&mcp_path, &data_path))
+}
+
+/// 当前 GeeGeeKing 对应的 MCP 程序路径，以及它是否为可用的非空可执行文件。
+fn current_mcp_binary() -> (String, bool) {
+    let path = resolve_mcp_binary_path();
+    let ready = std::fs::metadata(&path)
+        .map(|m| m.is_file() && m.len() > 0)
+        .unwrap_or(false);
+    (path.to_string_lossy().to_string(), ready)
+}
+
+#[tauri::command]
+async fn get_ai_setup_status() -> Result<Vec<AgentSetupStatus>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let (command, ready) = current_mcp_binary();
+        [AgentTarget::Codex, AgentTarget::Antigravity]
+            .into_iter()
+            .map(|target| {
+                let path = ai_setup::default_config_path(target)?;
+                Ok(ai_setup::inspect_target(target, &path, &command, ready))
+            })
+            .collect::<Result<Vec<_>, String>>()
+    })
+    .await
+    .map_err(|error| format!("检测 AI 接入状态异常：{error}"))?
+}
+
+#[tauri::command]
+async fn apply_ai_setup(target: AgentTarget) -> Result<ApplyOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (command, ready) = current_mcp_binary();
+        let path = ai_setup::default_config_path(target)?;
+        ai_setup::apply_target(target, &path, &command, ready)
+    })
+    .await
+    .map_err(|error| format!("写入 AI 接入配置异常：{error}"))?
 }
 
 fn register_quick_add_shortcut(app: &AppHandle) {
@@ -179,6 +220,7 @@ fn main() {
                 .map(load_window_state)
                 .unwrap_or_default();
             let notifications_enabled = initial_state.notifications_enabled;
+            let ai_alerts = AiAlertSwitch::new(initial_state.ai_alerts_enabled);
 
             if let Some(window) = app.get_webview_window("main") {
                 apply_window_state(&window, &initial_state);
@@ -203,12 +245,19 @@ fn main() {
                     watch_path.clone(),
                     snapshot_tracker.clone(),
                     controller.clone(),
+                    ai_alerts.clone(),
                 );
             }
             app.manage(snapshot_tracker);
             app.manage(controller);
+            app.manage(ai_alerts);
 
             tray::setup_tray(app.handle())?;
+            if let Some(ref path) = data_path_opt {
+                if let Ok(todos) = list_todos_at(path) {
+                    tray::refresh_tray_tooltip(app.handle(), &todos);
+                }
+            }
             register_quick_add_shortcut(app.handle());
 
             Ok(())
@@ -260,7 +309,9 @@ fn main() {
             list_todos,
             update_todos,
             set_window_pin,
-            get_ai_integration_config
+            get_ai_integration_config,
+            get_ai_setup_status,
+            apply_ai_setup
         ])
         .run(tauri::generate_context!())
         .expect("无法启动 GeeGeeKing");

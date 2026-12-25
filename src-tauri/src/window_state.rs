@@ -22,6 +22,8 @@ pub struct WindowState {
     pub always_on_top: bool,
     #[serde(default = "default_true")]
     pub notifications_enabled: bool,
+    #[serde(default = "default_true")]
+    pub ai_alerts_enabled: bool,
 }
 
 fn default_true() -> bool {
@@ -37,6 +39,7 @@ impl Default for WindowState {
             height: None,
             always_on_top: true,
             notifications_enabled: true,
+            ai_alerts_enabled: true,
         }
     }
 }
@@ -129,6 +132,7 @@ mod tests {
             height: Some(560),
             always_on_top: false,
             notifications_enabled: false,
+            ai_alerts_enabled: false,
         };
         save_window_state(&path, &state).unwrap();
         assert_eq!(load_window_state(&path), state);

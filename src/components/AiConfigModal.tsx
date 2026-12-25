@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface AiIntegrationConfig {
   mcpBinaryPath: string;
@@ -16,11 +16,131 @@ interface AiConfigModalProps {
   onToast: (message: string) => void;
 }
 
+type AgentTarget = "codex" | "antigravity";
+type SetupState = "ready" | "missing" | "stale" | "bom" | "invalid";
+
+interface AgentSetupStatus {
+  target: AgentTarget;
+  configPath: string;
+  fileExists: boolean;
+  hasBom: boolean;
+  state: SetupState;
+  configuredCommand: string | null;
+  expectedCommand: string;
+  detail: string;
+  canApply: boolean;
+}
+
+interface ApplyOutcome {
+  status: AgentSetupStatus;
+  backupPath: string | null;
+  message: string;
+}
+
+// 状态灯文案：绿色代表已接入，其余均提示可一键写入或需要手动处理。
+const SETUP_STATE_LABELS: Record<SetupState, string> = {
+  ready: "已接入",
+  missing: "未接入",
+  stale: "路径失效",
+  bom: "编码异常",
+  invalid: "格式错误",
+};
+
+// 一键按钮文案随状态变化：缺失时「写入」，路径或编码问题时「修复」。
+function applyButtonLabel(state: SetupState): string {
+  if (state === "missing") return "一键写入";
+  if (state === "ready") return "已接入 ✓";
+  return "一键修复";
+}
+
+function SetupStatusCard({
+  status,
+  isBusy,
+  onApply,
+  onRecheck,
+}: {
+  status: AgentSetupStatus | undefined;
+  isBusy: boolean;
+  onApply: () => void;
+  onRecheck: () => void;
+}) {
+  if (!status) {
+    return <div className="ai-setup-card">正在检测本机接入状态…</div>;
+  }
+  return (
+    <div className="ai-setup-card" data-state={status.state}>
+      <div className="ai-setup-head">
+        <span className="ai-setup-pill" data-state={status.state}>
+          {SETUP_STATE_LABELS[status.state]}
+        </span>
+        <button type="button" className="link-button" disabled={isBusy} onClick={onRecheck}>
+          重新检测
+        </button>
+      </div>
+      <p className="ai-setup-detail">{status.detail}</p>
+      <div className="ai-setup-path" title={status.configPath}>
+        配置文件：<code>{status.configPath}</code>
+      </div>
+      <button
+        type="button"
+        className="add-button ai-setup-apply"
+        disabled={isBusy || !status.canApply}
+        onClick={onApply}
+      >
+        {isBusy ? "写入中…" : applyButtonLabel(status.state)}
+      </button>
+      {status.state !== "ready" && !status.canApply && status.state !== "invalid" && (
+        <p className="ai-setup-note">未找到可用的 MCP 程序，请使用安装包版本后再写入。</p>
+      )}
+      {status.canApply && (
+        <p className="ai-setup-note">只增改 geegeeking 一项，写入前自动备份原文件并去除 BOM。</p>
+      )}
+    </div>
+  );
+}
+
 export function AiConfigModal({ onClose, onToast }: AiConfigModalProps) {
   const [tab, setTab] = useState<"codex" | "antigravity">("codex");
   const [config, setConfig] = useState<AiIntegrationConfig | null>(null);
   const [loadError, setLoadError] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [setupStatuses, setSetupStatuses] = useState<AgentSetupStatus[]>([]);
+  const [setupError, setSetupError] = useState("");
+  const [busyTarget, setBusyTarget] = useState<AgentTarget | null>(null);
+
+  const refreshSetupStatus = useCallback(async () => {
+    try {
+      const res = await invoke<AgentSetupStatus[]>("get_ai_setup_status");
+      setSetupStatuses(res);
+      setSetupError("");
+    } catch (err) {
+      setSetupError(String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSetupStatus();
+  }, [refreshSetupStatus]);
+
+  async function applySetup(target: AgentTarget) {
+    setBusyTarget(target);
+    try {
+      const outcome = await invoke<ApplyOutcome>("apply_ai_setup", { target });
+      setSetupStatuses((prev) => {
+        const others = prev.filter((s) => s.target !== target);
+        return [...others, outcome.status];
+      });
+      setSetupError("");
+      onToast(outcome.message);
+    } catch (err) {
+      setSetupError(String(err));
+      onToast("写入失败，详情见面板提示");
+    } finally {
+      setBusyTarget(null);
+    }
+  }
+
+  const currentStatus = setupStatuses.find((s) => s.target === tab);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +204,14 @@ export function AiConfigModal({ onClose, onToast }: AiConfigModalProps) {
 
         {loadError && <p className="message error">{loadError}</p>}
         {!config && !loadError && <p className="message">正在生成配置路径…</p>}
+
+        <SetupStatusCard
+          status={currentStatus}
+          isBusy={busyTarget === tab}
+          onApply={() => void applySetup(tab)}
+          onRecheck={() => void refreshSetupStatus()}
+        />
+        {setupError && <p className="message error">{setupError}</p>}
 
         {config && (
           <>

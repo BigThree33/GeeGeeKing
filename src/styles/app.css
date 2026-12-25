@@ -697,6 +697,100 @@ button:focus-visible {
   gap: 6px;
 }
 
+.ai-setup-card {
+  display: grid;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 2px solid #24110e;
+  border-radius: 0.25rem;
+  background: #2b2023;
+  color: #e8c7a3;
+  font-size: 0.72rem;
+  box-shadow: inset 1px 1px 0 #4a3530, 2px 2px 0 #140b0a;
+}
+
+.ai-setup-card[data-state="ready"] {
+  border-color: #1d3a22;
+  background: #1f2a20;
+  box-shadow: inset 1px 1px 0 #35553a, 2px 2px 0 #0e150f;
+}
+
+.ai-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ai-setup-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid #1a0f0d;
+  background: #5c3a22;
+  color: #ffe2b0;
+  font-weight: 800;
+}
+
+.ai-setup-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: 1px solid #1a0f0d;
+  background: #f59b34;
+}
+
+.ai-setup-pill[data-state="ready"] {
+  background: #23492a;
+  color: #c9f7c0;
+}
+
+.ai-setup-pill[data-state="ready"]::before {
+  background: #67c25a;
+}
+
+.ai-setup-pill[data-state="bom"]::before,
+.ai-setup-pill[data-state="invalid"]::before,
+.ai-setup-pill[data-state="stale"]::before {
+  background: #d63b28;
+}
+
+.ai-setup-detail {
+  margin: 0;
+  color: #f4dfc4;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ai-setup-path {
+  color: #b4988a;
+  font-size: 0.68rem;
+  overflow-wrap: anywhere;
+}
+
+.ai-setup-path code {
+  color: #ffe29e;
+  font-family: Consolas, "Courier New", monospace;
+}
+
+.ai-setup-apply {
+  height: 1.65rem;
+  font-size: 0.75rem;
+}
+
+.ai-setup-apply:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ai-setup-note {
+  margin: 0;
+  color: #a98f80;
+  font-size: 0.66rem;
+  line-height: 1.35;
+}
+
 .ai-path-hint {
   display: grid;
   gap: 3px;
