@@ -3,19 +3,46 @@ export type WoodState =
   | "urgent"    // 急
   | "critical"  // 急死了
   | "overdue"   // 逾期（熄灭焦木）
+  | "review"    // 待验收（AI 任务提交验收后余烬冒青烟）
   | "watering"  // 浇水灭火过渡（瞬态）
   | "done";     // 完成（绿芽小花）
+
+export type TodoStatus = "doing" | "waiting_you" | "review" | "done";
+
+export interface TaskSource {
+  agent: string;
+  sessionId?: string;
+  cwd?: string;
+}
+
+export interface ReviewSubmission {
+  summary: string;
+  evidence?: string;
+}
 
 export interface TodoItem {
   id: string;
   title: string;
-  /** 截止时间（毫秒时间戳） */
-  deadline: number;
+  /** 一级任务必填截止时间（毫秒时间戳）；二级子任务固定无截止时间。 */
+  deadline?: number | null;
   completed: boolean;
   /** 完成时间（毫秒时间戳），供每日木堆判断绿芽归属。 */
   completedAt?: number;
   /** 手动关闭的木头保存在本地，之后不再出现在木堆。 */
   dismissed?: boolean;
+  /** 父任务 ID；为空代表一级木头/柴堆，非空代表二级细柴（最多两层）。 */
+  parentId?: string | null;
+  /** 任务流转状态 */
+  status?: TodoStatus;
+  /** 创建者归属："me" | "codex" | "antigravity" */
+  owner?: string;
+  /** 同级排序序号 */
+  order?: number;
+  /** AI 创建来源元数据 */
+  source?: TaskSource;
+  /** AI 提交的验收摘要与证据 */
+  review?: ReviewSubmission;
+  createdAt?: number;
 }
 
 export const STATE_LABELS: Record<WoodState, string> = {
@@ -23,6 +50,7 @@ export const STATE_LABELS: Record<WoodState, string> = {
   urgent: "急",
   critical: "急死了",
   overdue: "灰烬",
+  review: "待验收",
   watering: "浇水中",
   done: "DONE",
 };
@@ -33,12 +61,28 @@ export const URGENCY_THRESHOLDS = {
   urgentMs: 24 * 60 * 60 * 1000,    // <= 24 小时：急
 };
 
-/** 根据当前时间计算事项的紧迫度状态 */
+export function isAiOwner(owner?: string | null): boolean {
+  if (!owner) return false;
+  const normalized = owner.trim().toLowerCase();
+  return normalized.length > 0 && normalized !== "me";
+}
+
+export function formatOwnerBadge(owner?: string | null): string | null {
+  if (!isAiOwner(owner)) return null;
+  const normalized = owner!.trim().toLowerCase();
+  if (normalized === "codex") return "CODEX";
+  if (normalized === "antigravity") return "AGY";
+  return normalized.toUpperCase().slice(0, 6);
+}
+
+/** 根据当前时间计算事项的紧迫度或验收状态 */
 export function getTodoState(
-  item: Pick<TodoItem, "completed" | "deadline">,
+  item: Pick<TodoItem, "completed" | "deadline" | "status">,
   now: number = Date.now(),
 ): Exclude<WoodState, "watering"> {
   if (item.completed) return "done";
+  if (item.status === "review") return "review";
+  if (item.deadline == null) return "calm";
   const diff = item.deadline - now;
   if (diff <= 0) return "overdue";
   if (diff <= URGENCY_THRESHOLDS.criticalMs) return "critical";
@@ -55,7 +99,10 @@ export function sortVisibleTodos(
     const aSettledDone = a.completed && !wateringIds.has(a.id);
     const bSettledDone = b.completed && !wateringIds.has(b.id);
     if (aSettledDone !== bSettledDone) return aSettledDone ? 1 : -1;
-    return a.deadline - b.deadline;
+    const aDeadline = a.deadline ?? Number.MAX_SAFE_INTEGER;
+    const bDeadline = b.deadline ?? Number.MAX_SAFE_INTEGER;
+    if (aDeadline !== bDeadline) return aDeadline - bDeadline;
+    return (a.order ?? 0) - (b.order ?? 0);
   });
 }
 

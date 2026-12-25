@@ -38,7 +38,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Run Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+        run: cargo test --manifest-path src-tauri/Cargo.toml --workspace --locked
 
       - name: Build Windows NSIS installer
         run: npm run tauri build

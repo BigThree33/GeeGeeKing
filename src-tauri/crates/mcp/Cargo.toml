@@ -1,0 +1,10 @@
+[package]
+name = "geegeeking-mcp"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.89"
+
+[dependencies]
+geegeeking-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,24 +1,33 @@
-/* GeeGeeKing V4 柔焰焦木版：统一收敛的桌面像素木头样式（严格整数像素缩放） */
+/* GeeGeeKing V4 柔焰焦木版：统一收敛的桌面像素木头与两层柴堆样式（严格整数像素缩放） */
 
 .wood-list {
   /* 必须使用整数像素缩放以保持雪碧图硬边锐利：2 => 224x88 */
   --pixel-scale: 2;
   --frame-w: 112px;
   --frame-h: 44px;
+  --twig-w: 104px;
+  --twig-h: 22px;
   --sprite-frames: 12;
   --gee-font: "GeePixel", "Fusion Pixel 12px Proportional zh_hans", "Cubic 11", "Zpix", "Microsoft YaHei UI", "Segoe UI", sans-serif;
 
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
-  padding: 4px 0 12px;
+  padding: 4px 0 14px;
   list-style: none;
 }
 
 .wood-item {
-  /* 操作按钮与外侧状态标签均以当前木头容器为基准定位。 */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.wood-head-wrap {
+  /* 操作按钮、折叠开关与外侧状态标签均以当前木头头部容器为基准定位，保证无论子任务是否展开都不偏移。 */
   position: relative;
 }
 
@@ -37,15 +46,29 @@
   transition: transform 0.1s steps(2, end);
 }
 
-.wood-card:disabled {
+.wood-card[data-completed="true"] {
   cursor: default;
 }
 
-.wood-card:enabled:hover:not([data-state="done"]):not([data-state="watering"]) {
+/* 柴堆叠木底影：不增加 224x88 卡片高度，通过像素双层底木阴影呈现柴堆质感 */
+.wood-card[data-pile="true"]::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 1px;
+  height: 6px;
+  background: #4e2f1f;
+  border: 2px solid #1b0b09;
+  box-shadow: 0 3px 0 #160907;
+  pointer-events: none;
+}
+
+.wood-card:hover:not([data-state="done"]):not([data-state="watering"]) {
   transform: translateY(-2px);
 }
 
-.wood-card:enabled:active:not([data-state="done"]):not([data-state="watering"]) {
+.wood-card:active:not([data-state="done"]):not([data-state="watering"]) {
   transform: translateY(1px);
 }
 
@@ -77,13 +100,15 @@
   animation-duration: 1.2s;
 }
 
-/* 逾期焦木：更慢更沉静 (6 FPS) */
-.wood-card[data-state="overdue"] .wood-sprite {
+/* 逾期焦木与待验收余烬青烟：更慢更沉静 */
+.wood-card[data-state="overdue"] .wood-sprite,
+.wood-card[data-state="review"] .wood-sprite {
   animation-duration: 2s;
 }
 
 /* 浇水过渡：单次播放，停在第 12 帧避免切图闪白 */
-.wood-card[data-state="watering"] .wood-sprite {
+.wood-card[data-state="watering"] .wood-sprite,
+.wood-twig-card[data-state="watering"] .twig-sprite {
   animation: wood-oneshot-12 1.15s steps(11, end) 1 forwards;
 }
 
@@ -102,6 +127,83 @@
   }
   to {
     transform: translate3d(calc(-100% * 11 / 12), 0, 0);
+  }
+}
+
+/* 柴堆折叠/展开像素开关，位于木头左上外侧 */
+.pile-collapse-btn {
+  position: absolute;
+  top: 18px;
+  right: calc(100% + 5px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid #24110e;
+  background: #4e3123;
+  color: #ffe29e;
+  box-shadow: inset 1px 1px 0 #7b4e38, 2px 2px 0 #190907;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.pile-collapse-btn:hover {
+  background: #784831;
+  color: #fff5d6;
+}
+
+/* AI 创建者身份像素铭牌：醒目区分智能体任务与用户自建任务 */
+.ai-owner-badge {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  z-index: 2;
+  padding: 1px 4px;
+  border: 2px solid #141c24;
+  background: #174c5e;
+  color: #8cf6ff;
+  font-family: var(--gee-font);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+  box-shadow: 1px 2px 0 #0f1014;
+  pointer-events: none;
+}
+
+.ai-owner-badge[data-owner="antigravity"] {
+  border-color: #24122e;
+  background: #52296e;
+  color: #ffe48f;
+}
+
+/* AI 等待用户回复/火种提示标 */
+.waiting-you-badge {
+  position: absolute;
+  top: 18px;
+  right: 12px;
+  z-index: 2;
+  padding: 1px 4px;
+  border: 2px solid #24110e;
+  background: #8a3d1b;
+  color: #fff1a8;
+  font-family: var(--gee-font);
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.1;
+  box-shadow: 1px 2px 0 #190907;
+  pointer-events: none;
+  animation: spark-pulse 1.2s steps(2, end) infinite;
+}
+
+@keyframes spark-pulse {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.25);
   }
 }
 
@@ -124,9 +226,16 @@
   justify-content: center;
   gap: 6px;
   min-width: 0;
-  /* 桌面木头的标题区域为 160px，两侧等距留白。 */
   margin-inline: calc(8px * var(--pixel-scale));
   min-height: 16px;
+}
+
+.wood-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline-end: 4px;
 }
 
 /* 热血电玩黄：高饱和电玩黄 + 8 向深咖硬描边 + 橙红街机厚底影 */
@@ -154,9 +263,8 @@
 }
 
 .arcade-deadline {
-  /* 标题居中后，截止时间仍从木身原有左侧位置开始。 */
   padding-inline-start: calc(10px * var(--pixel-scale));
-  padding-inline-end: 6px;
+  padding-inline-end: 2px;
   font-family: var(--gee-font);
   font-size: 10px;
   font-weight: 700;
@@ -174,6 +282,19 @@
     1px 2px 0 #190907;
 }
 
+.pile-progress-pill {
+  flex-shrink: 0;
+  padding: 1px 4px;
+  border: 1px solid #24110e;
+  background: rgba(28, 15, 12, 0.85);
+  color: #ffd97d;
+  font-family: var(--gee-font);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 逾期状态：柔和浅金，保持清晰可读 */
 .wood-card[data-state="overdue"] .arcade-title {
   color: #f5e2b2;
@@ -183,6 +304,22 @@
     0 -2px 0 #1a1312,
     0 2px 0 #1a1312,
     0 3px 0 #0f0b0b;
+}
+
+/* 待验收状态：清亮青白玉色，呼应余烬青烟 */
+.wood-card[data-state="review"] .arcade-title {
+  color: #bdfdf4;
+  text-shadow:
+    -2px 0 0 #132829,
+    2px 0 0 #132829,
+    0 -2px 0 #132829,
+    0 2px 0 #132829,
+    -2px -2px 0 #132829,
+    2px -2px 0 #132829,
+    -2px 2px 0 #132829,
+    2px 2px 0 #132829,
+    0 4px 0 #215e61,
+    2px 4px 0 #0b1819;
 }
 
 /* 完成状态：清新亮芽黄，带治愈感 */
@@ -204,7 +341,7 @@
 /* 二次元像素倾斜状态印章，固定在木头左侧留白 */
 .wood-card .arcade-badge {
   position: absolute;
-  top: 40px;
+  top: 42px;
   right: calc(100% + 5px);
   flex-shrink: 0;
   font-family: var(--gee-font);
@@ -243,6 +380,11 @@
   color: #d8c8b8;
 }
 
+.wood-card[data-state="review"] .arcade-badge {
+  background: #1f6e72;
+  color: #d8fff8;
+}
+
 .wood-card[data-state="watering"] .arcade-badge {
   background: #4bb5f0;
   color: #ffffff;
@@ -253,29 +395,36 @@
   color: #1f3d1d;
 }
 
-/* 木头右侧垂直排列编辑与关闭两个像素按钮，避免误触 */
+/* 木头右侧垂直排列加柴、编辑与关闭三个紧凑像素按钮 */
 .wood-side-actions {
   position: absolute;
   left: calc(100% + 4px);
-  top: 29px;
+  top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .wood-action {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 2px solid #24110e;
   color: #ffe94d;
   background: #784129;
   box-shadow: inset 2px 2px 0 #a55a33, 2px 2px 0 #190907;
   font-size: 11px;
+  font-weight: 900;
   line-height: 1;
+}
+
+.wood-add-twig {
+  background: #44592c;
+  box-shadow: inset 2px 2px 0 #668542, 2px 2px 0 #190907;
+  color: #eeffba;
 }
 
 .wood-edit {
@@ -284,8 +433,8 @@
   color: #ffefc2;
 }
 
-.wood-dismiss::before {
-  /* 以 2px 方块拼出叉号，与木头 2x 像素缩放一致 */
+.wood-dismiss::before,
+.twig-dismiss::before {
   content: "";
   width: 2px;
   height: 2px;
@@ -306,20 +455,197 @@
   box-shadow: inset 2px 2px 0 #432219;
 }
 
-.wood-list[data-paused="true"] .wood-sprite {
+/* ================= 二级细柴（子任务列表，208x44 半高） ================= */
+
+.wood-twig-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(var(--frame-w) * var(--pixel-scale));
+  margin: 2px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.wood-twig-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline-start: 16px;
+}
+
+/* 已完成子任务仅在当前所属柴堆底部淡化展示 */
+.wood-twig-row[data-settled-done="true"] .wood-twig-card {
+  opacity: 0.6;
+}
+
+.wood-twig-row[data-settled-done="true"] .wood-twig-card:hover {
+  opacity: 0.85;
+}
+
+/* 2px 暖木像素树枝连接线（├─ / └─） */
+.twig-tree-connector {
+  position: absolute;
+  left: 5px;
+  top: -4px;
+  bottom: 0;
+  width: 9px;
+  pointer-events: none;
+}
+
+.twig-tree-connector::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #6b4e41;
+}
+
+.wood-twig-row[data-last="true"] .twig-tree-connector::before {
+  bottom: 50%;
+}
+
+.twig-tree-connector::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 9px;
+  height: 2px;
+  background: #6b4e41;
+}
+
+.wood-twig-card {
+  position: relative;
+  display: block;
+  width: calc(var(--twig-w) * var(--pixel-scale));
+  height: calc(var(--twig-h) * var(--pixel-scale));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  user-select: none;
+  cursor: pointer;
+  transition: transform 0.1s steps(2, end), opacity 0.15s ease;
+}
+
+.wood-twig-card[data-completed="true"] {
+  cursor: default;
+}
+
+.wood-twig-card:hover:not([data-state="done"]):not([data-state="watering"]) {
+  transform: translateX(2px);
+}
+
+.twig-sprite-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.twig-sprite {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--twig-w) * var(--sprite-frames) * var(--pixel-scale));
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  will-change: transform;
+  animation: wood-loop-12 1.5s steps(12, end) infinite;
+}
+
+.twig-overlay {
+  position: absolute;
+  left: 22px;
+  right: 12px;
+  top: 16px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.twig-title {
+  font-family: var(--gee-font);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fff0a6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow:
+    -1px 0 0 #24110e,
+    1px 0 0 #24110e,
+    0 -1px 0 #24110e,
+    0 1px 0 #24110e,
+    1px 2px 0 #190907;
+}
+
+.wood-twig-card[data-state="done"] .twig-title {
+  color: #d9f788;
+  text-decoration: line-through;
+}
+
+.twig-spark-pill {
+  flex-shrink: 0;
+  padding: 0 3px;
+  border: 1px solid #24110e;
+  background: #a34318;
+  color: #fff3a8;
+  font-family: var(--gee-font);
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.twig-done-mark {
+  flex-shrink: 0;
+  color: #92e655;
+  font-size: 11px;
+  font-weight: 900;
+  text-shadow: 1px 1px 0 #132411;
+}
+
+.twig-dismiss {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 14px;
+  width: 18px;
+  height: 18px;
+  opacity: 0.72;
+}
+
+.wood-twig-row:hover .twig-dismiss {
+  opacity: 1;
+}
+
+.wood-list[data-paused="true"] .wood-sprite,
+.wood-list[data-paused="true"] .twig-sprite {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wood-card {
+  .wood-card,
+  .wood-twig-card {
     transition: none;
   }
 
-  .wood-card .wood-sprite {
+  .wood-card .wood-sprite,
+  .wood-twig-card .twig-sprite,
+  .waiting-you-badge {
     animation: none;
   }
 
-  .wood-card[data-state="watering"] .wood-sprite {
+  .wood-card[data-state="watering"] .wood-sprite,
+  .wood-twig-card[data-state="watering"] .twig-sprite {
     animation: wood-oneshot-12 0.15s step-end 1 forwards;
   }
 }

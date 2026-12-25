@@ -13,8 +13,8 @@ function nextLocalMidnight(now: number): number {
 
 /**
  * 计算下一次需要刷新 UI 时钟的精确等待毫秒数：
- * - 命中任意活跃待办的 24h / 2h / 0h 阈值跃迁点或本机午夜时精准唤醒；
- * - 有活跃待办时按分钟级刷新倒计时展示；
+ * - 命中任意活跃一级待办的 24h / 2h / 0h 阈值跃迁点或本机午夜时精准唤醒；
+ * - 有活跃一级待办时按分钟级刷新倒计时展示；
  * - 无活跃待办且表单收起时进入低频休眠，大幅减少空转唤醒。
  */
 export function computeNextTickDelay(
@@ -31,7 +31,15 @@ export function computeNextTickDelay(
   let hasActiveTodo = false;
   if (todos) {
     for (const todo of todos) {
-      if (todo.dismissed || todo.completed) continue;
+      if (
+        todo.dismissed ||
+        todo.completed ||
+        todo.parentId ||
+        todo.status === "review" ||
+        todo.deadline == null
+      ) {
+        continue;
+      }
       hasActiveTodo = true;
 
       const boundaries = [

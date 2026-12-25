@@ -4,8 +4,10 @@ import {
   URGENCY_THRESHOLDS,
   formatCompactRemaining,
   formatDeadline,
+  formatOwnerBadge,
   formatRemaining,
   getTodoState,
+  isAiOwner,
   isSameLocalDay,
   sortVisibleTodos,
 } from "./urgency";
@@ -34,6 +36,24 @@ describe("getTodoState", () => {
     expect(
       getTodoState({ completed: false, deadline: now + URGENCY_THRESHOLDS.urgentMs + 1 }, now),
     ).toBe("calm");
+    expect(
+      getTodoState({ completed: false, status: "review", deadline: now - 5_000 }, now),
+    ).toBe("review");
+    expect(getTodoState({ completed: false, deadline: null }, now)).toBe("calm");
+  });
+});
+
+describe("isAiOwner and formatOwnerBadge", () => {
+  it("distinguishes AI owners from self-created todos", () => {
+    expect(isAiOwner(undefined)).toBe(false);
+    expect(isAiOwner("me")).toBe(false);
+    expect(isAiOwner("ME")).toBe(false);
+    expect(isAiOwner("codex")).toBe(true);
+    expect(isAiOwner("antigravity")).toBe(true);
+
+    expect(formatOwnerBadge("me")).toBeNull();
+    expect(formatOwnerBadge("codex")).toBe("CODEX");
+    expect(formatOwnerBadge("antigravity")).toBe("AGY");
   });
 });
 

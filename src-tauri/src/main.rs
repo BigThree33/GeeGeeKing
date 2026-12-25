@@ -1,11 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai_config;
 mod reminder;
 mod storage;
 mod tray;
+mod watcher;
 mod window_state;
 
+use ai_config::{build_ai_integration_config, resolve_mcp_binary_path, AiIntegrationConfig};
 use reminder::{spawn_reminder_worker, ReminderController};
+use watcher::{spawn_todos_watcher, FileSnapshotTracker};
 
 use std::{
     path::PathBuf,
@@ -23,6 +27,7 @@ use window_state::{
 };
 
 const QUICK_ADD_EVENT: &str = "geegeeking://quick-add";
+const OPEN_AI_CONFIG_EVENT: &str = "geegeeking://open-ai-config";
 
 pub struct ManagedWindowState {
     path: Option<PathBuf>,
@@ -32,6 +37,12 @@ pub struct ManagedWindowState {
 pub struct AppQuitting(pub AtomicBool);
 
 fn todos_path(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Some(custom) = std::env::var_os("GEEGEEKING_DATA_DIR") {
+        let dir = PathBuf::from(custom);
+        if !dir.as_os_str().is_empty() {
+            return Ok(dir.join("todos.json"));
+        }
+    }
     app.path()
         .app_data_dir()
         .map(|dir| dir.join("todos.json"))
@@ -49,6 +60,15 @@ pub fn focus_main_window(app: &AppHandle, open_quick_add: bool) {
     }
 }
 
+pub fn open_ai_config_in_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit(OPEN_AI_CONFIG_EVENT, ());
+    }
+}
+
 pub fn persist_managed_window_state(managed: &ManagedWindowState) {
     let Some(path) = managed.path.as_ref() else {
         return;
@@ -59,23 +79,37 @@ pub fn persist_managed_window_state(managed: &ManagedWindowState) {
 }
 
 #[tauri::command]
-async fn list_todos(app: AppHandle) -> Result<Vec<Todo>, String> {
+async fn list_todos(
+    app: AppHandle,
+    tracker: State<'_, FileSnapshotTracker>,
+) -> Result<Vec<Todo>, String> {
     let path = todos_path(&app)?;
-    tauri::async_runtime::spawn_blocking(move || list_todos_at(&path))
-        .await
-        .map_err(|error| format!("读取待办任务异常：{error}"))?
+    let tracker_clone = tracker.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let todos = list_todos_at(&path)?;
+        tracker_clone.record_current_file(&path);
+        Ok(todos)
+    })
+    .await
+    .map_err(|error| format!("读取待办任务异常：{error}"))?
 }
 
 #[tauri::command]
 async fn update_todos(
     app: AppHandle,
     reminder: State<'_, ReminderController>,
+    tracker: State<'_, FileSnapshotTracker>,
     change: TodoChange,
 ) -> Result<Vec<Todo>, String> {
     let path = todos_path(&app)?;
-    let todos = tauri::async_runtime::spawn_blocking(move || update_todos_at(&path, change))
-        .await
-        .map_err(|error| format!("更新待办任务异常：{error}"))??;
+    let tracker_clone = tracker.inner().clone();
+    let todos = tauri::async_runtime::spawn_blocking(move || {
+        let updated = update_todos_at(&path, change)?;
+        tracker_clone.record_current_file(&path);
+        Ok::<Vec<Todo>, String>(updated)
+    })
+    .await
+    .map_err(|error| format!("更新待办任务异常：{error}"))??;
     reminder.wake();
     Ok(todos)
 }
@@ -95,6 +129,13 @@ fn set_window_pin(
     }
     persist_managed_window_state(&managed);
     Ok(pinned)
+}
+
+#[tauri::command]
+fn get_ai_integration_config(app: AppHandle) -> Result<AiIntegrationConfig, String> {
+    let data_path = todos_path(&app)?;
+    let mcp_path = resolve_mcp_binary_path();
+    Ok(build_ai_integration_config(&mcp_path, &data_path))
 }
 
 fn register_quick_add_shortcut(app: &AppHandle) {
@@ -149,11 +190,22 @@ fn main() {
             });
             app.manage(AppQuitting(AtomicBool::new(false)));
 
+            let data_path_opt = todos_path(app.handle()).ok();
             let controller = spawn_reminder_worker(
                 app.handle().clone(),
-                todos_path(app.handle()).ok(),
+                data_path_opt.clone(),
                 notifications_enabled,
             );
+            let snapshot_tracker = FileSnapshotTracker::new();
+            if let Some(ref watch_path) = data_path_opt {
+                spawn_todos_watcher(
+                    app.handle().clone(),
+                    watch_path.clone(),
+                    snapshot_tracker.clone(),
+                    controller.clone(),
+                );
+            }
+            app.manage(snapshot_tracker);
             app.manage(controller);
 
             tray::setup_tray(app.handle())?;
@@ -207,7 +259,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_todos,
             update_todos,
-            set_window_pin
+            set_window_pin,
+            get_ai_integration_config
         ])
         .run(tauri::generate_context!())
         .expect("无法启动 GeeGeeKing");

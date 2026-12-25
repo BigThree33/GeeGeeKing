@@ -7,19 +7,28 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
-    focus_main_window, persist_managed_window_state, reminder::ReminderController, AppQuitting,
-    ManagedWindowState,
+    focus_main_window, open_ai_config_in_window, persist_managed_window_state,
+    reminder::ReminderController, AppQuitting, ManagedWindowState,
 };
 
 const MENU_SHOW: &str = "tray_show";
 const MENU_QUICK_ADD: &str = "tray_quick_add";
+const MENU_AI_CONFIG: &str = "tray_ai_config";
 const MENU_NOTIFY: &str = "tray_notify";
 const MENU_AUTOSTART: &str = "tray_autostart";
 const MENU_QUIT: &str = "tray_quit";
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, MENU_SHOW, "显示主窗口", true, None::<&str>)?;
-    let quick_add_item = MenuItem::with_id(app, MENU_QUICK_ADD, "快速新增待办", true, None::<&str>)?;
+    let quick_add_item =
+        MenuItem::with_id(app, MENU_QUICK_ADD, "快速新增待办", true, None::<&str>)?;
+    let ai_config_item = MenuItem::with_id(
+        app,
+        MENU_AI_CONFIG,
+        "复制 AI 接入配置…",
+        true,
+        None::<&str>,
+    )?;
     let notify_enabled = app.state::<ReminderController>().is_enabled();
     let notify_item = CheckMenuItem::with_id(
         app,
@@ -48,6 +57,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &show_item,
             &quick_add_item,
+            &ai_config_item,
             &sep1,
             &notify_item,
             &autostart_item,
@@ -65,6 +75,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| match event.id().as_ref() {
             MENU_SHOW => focus_main_window(app, false),
             MENU_QUICK_ADD => focus_main_window(app, true),
+            MENU_AI_CONFIG => open_ai_config_in_window(app),
             MENU_NOTIFY => {
                 let controller = app.state::<ReminderController>();
                 let next_enabled = !controller.is_enabled();

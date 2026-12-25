@@ -43,4 +43,12 @@ describe("computeNextTickDelay", () => {
     expect(computeNextTickDelay(farFuture, now, false)).toBe(60_000);
     expect(computeNextTickDelay(farFuture, now, true)).toBe(30_000);
   });
+
+  it("ignores child tasks without deadlines and AI tasks in review", () => {
+    const nonTicking: TodoItem[] = [
+      { id: "ai-rev", title: "待验收", deadline: now + 5_000, completed: false, status: "review" },
+      { id: "child-1", title: "子任务", parentId: "ai-rev", deadline: null, completed: false },
+    ];
+    expect(computeNextTickDelay(nonTicking, now, false)).toBe(60 * 60 * 1000);
+  });
 });

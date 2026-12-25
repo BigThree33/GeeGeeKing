@@ -1,11 +1,11 @@
 {
   "productName": "GeeGeeKing",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "com.gegeeking.app",
   "build": {
     "beforeDevCommand": "npm run dev -- --host 127.0.0.1 --port 1420 --strictPort",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && npm run build:sidecar",
     "frontendDist": "../dist"
   },
   "app": {
@@ -29,6 +29,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "externalBin": ["binaries/geegeeking-mcp"],
     "icon": ["icons/icon-v2.ico"],
     "windows": {
       "nsis": {

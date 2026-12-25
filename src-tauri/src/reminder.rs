@@ -12,12 +12,13 @@ use std::{
 use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 
-use crate::storage::{current_time_millis, list_todos_at, Todo};
+use crate::storage::{current_time_millis, list_todos_at, Todo, TodoStatus};
 
 pub const REMINDER_THRESHOLD_MS: u64 = 20 * 60 * 1_000;
 const MAX_CHECK_WAIT: Duration = Duration::from_secs(30);
 const MIN_CHECK_WAIT: Duration = Duration::from_millis(500);
 
+#[derive(Clone)]
 pub struct ReminderController {
     wake_tx: Sender<()>,
     enabled: Arc<AtomicBool>,
@@ -44,7 +45,18 @@ pub struct DueReminder {
     pub remaining_minutes: u64,
 }
 
-/// 筛选当前剩余时间严格小于 20 分钟且尚未提醒过的活跃待办。
+fn eligible_deadline(todo: &Todo) -> Option<u64> {
+    if todo.completed
+        || todo.dismissed
+        || todo.parent_id.is_some()
+        || todo.status == TodoStatus::Review
+    {
+        return None;
+    }
+    todo.deadline
+}
+
+/// 筛选当前剩余时间严格小于 20 分钟且尚未提醒过的活跃一级待办。
 /// 去重键包含 (id, deadline)，延期续柴后会随新截止时间自动重新武装提醒。
 pub fn collect_due_reminders(
     todos: &[Todo],
@@ -53,19 +65,21 @@ pub fn collect_due_reminders(
 ) -> Vec<DueReminder> {
     let active_keys: HashSet<(String, u64)> = todos
         .iter()
-        .filter(|todo| !todo.completed && !todo.dismissed)
-        .map(|todo| (todo.id.clone(), todo.deadline))
+        .filter_map(|todo| eligible_deadline(todo).map(|dl| (todo.id.clone(), dl)))
         .collect();
     notified.retain(|key| active_keys.contains(key));
 
     let mut due = Vec::new();
     for todo in todos {
-        if todo.completed || todo.dismissed || todo.deadline <= now {
+        let Some(deadline) = eligible_deadline(todo) else {
+            continue;
+        };
+        if deadline <= now {
             continue;
         }
-        let remaining = todo.deadline - now;
+        let remaining = deadline - now;
         if remaining < REMINDER_THRESHOLD_MS {
-            let key = (todo.id.clone(), todo.deadline);
+            let key = (todo.id.clone(), deadline);
             if notified.insert(key) {
                 let remaining_minutes = remaining.div_ceil(60_000).max(1);
                 due.push(DueReminder {
@@ -86,13 +100,16 @@ pub fn compute_next_check_wait(
 ) -> Duration {
     let mut soonest_ms = MAX_CHECK_WAIT.as_millis() as u64;
     for todo in todos {
-        if todo.completed || todo.dismissed || todo.deadline <= now {
+        let Some(deadline) = eligible_deadline(todo) else {
+            continue;
+        };
+        if deadline <= now {
             continue;
         }
-        if notified.contains(&(todo.id.clone(), todo.deadline)) {
+        if notified.contains(&(todo.id.clone(), deadline)) {
             continue;
         }
-        let trigger_at = todo.deadline.saturating_sub(REMINDER_THRESHOLD_MS);
+        let trigger_at = deadline.saturating_sub(REMINDER_THRESHOLD_MS);
         let wait_ms = if trigger_at >= now {
             trigger_at - now + 100
         } else {
@@ -152,7 +169,15 @@ pub fn spawn_reminder_worker(
 mod tests {
     use super::*;
 
-    fn make_todo(id: &str, title: &str, deadline: u64, completed: bool, dismissed: bool) -> Todo {
+    fn make_todo(
+        id: &str,
+        title: &str,
+        deadline: Option<u64>,
+        completed: bool,
+        dismissed: bool,
+        status: TodoStatus,
+        parent_id: Option<&str>,
+    ) -> Todo {
         Todo {
             id: id.into(),
             title: title.into(),
@@ -160,19 +185,84 @@ mod tests {
             completed,
             completed_at: None,
             dismissed,
+            parent_id: parent_id.map(Into::into),
+            status,
+            owner: "me".into(),
+            order: 0,
+            source: None,
+            review: None,
+            created_at: None,
         }
     }
 
     #[test]
-    fn reminds_once_when_remaining_drops_below_twenty_minutes() {
+    fn reminds_once_for_active_root_todos_and_skips_children_and_review() {
         let now = 10_000_000;
         let mut notified = HashSet::new();
         let todos = vec![
-            make_todo("exact", "刚好20分", now + REMINDER_THRESHOLD_MS, false, false),
-            make_todo("soon", "还剩15分", now + 15 * 60_000, false, false),
-            make_todo("done", "已完成", now + 10 * 60_000, true, false),
-            make_todo("hidden", "已收起", now + 10 * 60_000, false, true),
-            make_todo("overdue", "已逾期", now - 1_000, false, false),
+            make_todo(
+                "exact",
+                "刚好20分",
+                Some(now + REMINDER_THRESHOLD_MS),
+                false,
+                false,
+                TodoStatus::Doing,
+                None,
+            ),
+            make_todo(
+                "soon",
+                "还剩15分",
+                Some(now + 15 * 60_000),
+                false,
+                false,
+                TodoStatus::Doing,
+                None,
+            ),
+            make_todo(
+                "review",
+                "待验收不提醒",
+                Some(now + 5 * 60_000),
+                false,
+                false,
+                TodoStatus::Review,
+                None,
+            ),
+            make_todo(
+                "child",
+                "子任务无截止时间",
+                None,
+                false,
+                false,
+                TodoStatus::Doing,
+                Some("soon"),
+            ),
+            make_todo(
+                "done",
+                "已完成",
+                Some(now + 10 * 60_000),
+                true,
+                false,
+                TodoStatus::Done,
+                None,
+            ),
+            make_todo(
+                "hidden",
+                "已收起",
+                Some(now + 10 * 60_000),
+                false,
+                true,
+                TodoStatus::Doing,
+                None,
+            ),
+            make_todo(
+                "overdue",
+                "已逾期",
+                Some(now - 1_000),
+                false,
+                false,
+                TodoStatus::Doing,
+                None,
+            ),
         ];
 
         let first = collect_due_reminders(&todos, now, &mut notified);
@@ -184,10 +274,8 @@ mod tests {
             }]
         );
 
-        // 同一时刻与同一截止时间不会重复提醒
         assert!(collect_due_reminders(&todos, now, &mut notified).is_empty());
 
-        // 刚好 20 分钟那条在 1 秒后低于 20 分钟时应当触发提醒，且不会重复触发第一条
         let after_one_sec = collect_due_reminders(&todos, now + 1_000, &mut notified);
         assert_eq!(after_one_sec.len(), 1);
         assert_eq!(after_one_sec[0].title, "刚好20分");
@@ -199,12 +287,27 @@ mod tests {
     fn re_arms_reminder_after_deadline_snooze() {
         let now = 10_000_000;
         let mut notified = HashSet::new();
-        let initial = vec![make_todo("t1", "写周报", now + 10 * 60_000, false, false)];
+        let initial = vec![make_todo(
+            "t1",
+            "写周报",
+            Some(now + 10 * 60_000),
+            false,
+            false,
+            TodoStatus::Doing,
+            None,
+        )];
         assert_eq!(collect_due_reminders(&initial, now, &mut notified).len(), 1);
 
-        // 延期到新截止时间后，进入新窗口会再次提醒
         let snoozed_deadline = now + 60 * 60_000;
-        let snoozed = vec![make_todo("t1", "写周报", snoozed_deadline, false, false)];
+        let snoozed = vec![make_todo(
+            "t1",
+            "写周报",
+            Some(snoozed_deadline),
+            false,
+            false,
+            TodoStatus::Doing,
+            None,
+        )];
         assert!(collect_due_reminders(&snoozed, now, &mut notified).is_empty());
 
         let near_new_deadline = snoozed_deadline - 10 * 60_000;
@@ -221,9 +324,11 @@ mod tests {
         let todos = vec![make_todo(
             "t1",
             "即将进入提醒窗",
-            now + REMINDER_THRESHOLD_MS + 5_000,
+            Some(now + REMINDER_THRESHOLD_MS + 5_000),
             false,
             false,
+            TodoStatus::Doing,
+            None,
         )];
         assert_eq!(
             compute_next_check_wait(&todos, now, &notified),

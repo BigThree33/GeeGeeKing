@@ -2,7 +2,7 @@
 
 更新日期：2026-12-25
 
-文档状态：`0.2.0` 已上线；`0.3.0`（两层父子任务与 Codex / Antigravity 智能体接入）需求已定稿，详细设计见 [docs/TASK_RELATIONS_DESIGN.md](docs/TASK_RELATIONS_DESIGN.md)
+文档状态：`0.3.0`（两层父子任务与 Codex / Antigravity 智能体接入）已开发完成，详细设计见 [docs/TASK_RELATIONS_DESIGN.md](docs/TASK_RELATIONS_DESIGN.md)
 
 > 本文档把已经明确确认过的决定记为「已确定」。素材包自带的设定、示例代码里的默认值、以及助手的建议，全部放在「待确认问题」中，不视作用户已经同意。
 
